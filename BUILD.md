@@ -31,6 +31,8 @@
 On this branch, Windows and Linux builds link the [libbarista SDK](dependencies/libbarista)
 statically by default. Run `git submodule update --init --recursive` from this checkout
 before configuring CMake. To build without the SDK, set `-DENABLE_BARISTA=OFF`.
+For local SDK development, pass `-DLIBBARISTA_SOURCE_DIR=/path/to/libbarista`
+to use that checkout instead of the pinned submodule. Cemu needs only the client.
 The SDK is licensed under [GPL-2.0-only](dependencies/libbarista/LICENSE).
 
 1. Pair your GamePad in [Barista](https://github.com/BetaZay/Barista) with a
