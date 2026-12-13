@@ -388,6 +388,7 @@ add_library(CemuCafe
   OS/libs/nn_sl/nn_sl.cpp
   OS/libs/nn_sl/nn_sl.h
   OS/libs/nn_nfp/AmiiboCrypto.h
+  $<$<BOOL:${ENABLE_BARISTA}>:OS/libs/nn_nfp/BaristaAmiibo.cpp>
   OS/libs/nn_nfp/nn_nfp.cpp
   OS/libs/nn_nfp/nn_nfp.h
   OS/libs/nn_nim/nn_nim.cpp

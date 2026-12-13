@@ -8,6 +8,9 @@
 #include "input/api/Keyboard/KeyboardController.h"
 #include "input/api/DSU/DSUController.h"
 #include "input/api/GameCube/GameCubeController.h"
+#ifdef CEMU_HAS_BARISTA
+#include "input/api/WiiUGamePad/WiiUGamePadController.h"
+#endif
 
 #if BOOST_OS_WINDOWS
 #include "input/api/XInput/XInputController.h"
@@ -105,6 +108,13 @@ ControllerPtr ControllerFactory::CreateController(InputAPI::Type api, std::strin
 			return std::make_shared<NativeWiimoteController>(index);
 		}
 #endif
+#ifdef CEMU_HAS_BARISTA
+	case InputAPI::WiiUGamePad:
+		{
+			const auto index = ConvertString<size_t>(uuid);
+			return std::make_shared<WiiUGamePadController>(index);
+		}
+#endif
 	default:
 		throw std::invalid_argument(fmt::format("unhandled controller api: {}", api));
 	}
@@ -175,6 +185,10 @@ ControllerProviderPtr ControllerFactory::CreateControllerProvider(InputAPI::Type
 #if HAS_WIIMOTE
 	case InputAPI::Wiimote:
 		return std::make_shared<WiimoteControllerProvider>();
+#endif
+#ifdef CEMU_HAS_BARISTA
+	case InputAPI::WiiUGamePad:
+		return std::make_shared<WiiUGamePadControllerProvider>();
 #endif
 	default:
 		cemu_assert_debug(false);

@@ -1,4 +1,8 @@
 #include "Cafe/OS/common/OSCommon.h"
+#ifdef CEMU_HAS_BARISTA
+#include "Common/Barista.h"
+#include "Cafe/OS/libs/nn_nfp/nn_nfp.h"
+#endif
 #include "WindowSystem.h"
 #include "Cafe/GameProfile/GameProfile.h"
 #include "Cafe/HW/Espresso/Interpreter/PPCInterpreterInternal.h"
@@ -979,6 +983,9 @@ namespace CafeSystem
 		PPCTimer_waitForInit();
 		// start system
 		sSystemRunning = true;
+#ifdef CEMU_HAS_BARISTA
+		Barista::SetGameActive(true);
+#endif
 		WindowSystem::NotifyGameLoaded();
 		std::thread t(_LaunchTitleThread);
 		t.detach();
@@ -1131,6 +1138,10 @@ namespace CafeSystem
 		if(!sSystemRunning)
 			return;
 		coreinit::OSSchedulerEnd();
+#ifdef CEMU_HAS_BARISTA
+		Barista::SetGameActive(false);
+		nnNfp_reset();
+#endif
 		Latte_Stop();
 		coreinit::IPCCloseAllHandles();
 		// reset Cafe OS userspace modules

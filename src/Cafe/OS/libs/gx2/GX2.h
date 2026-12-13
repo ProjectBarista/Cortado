@@ -10,11 +10,14 @@
 // general
 
 class COSStaticData;
+struct GX2ColorBuffer;
 
 namespace GX2
 {
 	extern COSStaticData s_gx2StaticData;
 	COSModule* GetModule();
+	void InitColorBufferRegs(GX2ColorBuffer* colorBuffer);
+	void MarkDRCScanBufferCopied();
 }
 
 // shader

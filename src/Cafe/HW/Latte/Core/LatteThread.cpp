@@ -12,6 +12,7 @@
 
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
 #include "Cafe/HW/Latte/Core/LatteTexture.h"
+#include "Common/Barista.h"
 #include "util/helpers/helpers.h"
 
 #include <imgui.h>
@@ -94,10 +95,14 @@ bool LatteHandleOSScreen_DRC()
 
 	const uint32 bufferIndexDRC = bufferDisplayDRC;
 
-	LatteTexture_ReloadData(osScreenDRCTex[bufferIndexDRC]->baseTexture);
+	auto* texture = osScreenDRCTex[bufferIndexDRC]->baseTexture;
+	LatteTexture_ReloadData(texture);
+	// OSScreen bypasses the GX2 scanout path.
+	if (Barista::WantsFrame())
+		g_renderer->CaptureGamePadFrame(texture->baseView);
 
 	// GamePad screen
-	LatteRenderTarget_copyToBackbuffer(osScreenDRCTex[bufferIndexDRC]->baseTexture->baseView, true);
+	LatteRenderTarget_copyToBackbuffer(texture->baseView, true);
 
 	if (LatteGPUState.osScreen.screen[1].flipExecuteCount != LatteGPUState.osScreen.screen[1].flipRequestCount)
 		LatteGPUState.osScreen.screen[1].flipExecuteCount.store(LatteGPUState.osScreen.screen[1].flipRequestCount);

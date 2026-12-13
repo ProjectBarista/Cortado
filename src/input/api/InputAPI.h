@@ -16,6 +16,9 @@ namespace InputAPI
 
 		WGIGamepad,
 		WGIRawController,
+#ifdef CEMU_HAS_BARISTA
+		WiiUGamePad,
+#endif
 
 		MAX
 	};
@@ -32,6 +35,10 @@ namespace InputAPI
 			return "XInput";
 		case Wiimote:
 			return "Wiimote";
+#ifdef CEMU_HAS_BARISTA
+		case WiiUGamePad:
+			return "WiiUGamePad";
+#endif
 		case GameCube:
 			return "GameCube";
 		case DSUClient:
@@ -59,6 +66,10 @@ namespace InputAPI
 			return XInput;
 		else if (str == to_string(Wiimote))
 			return Wiimote;
+#ifdef CEMU_HAS_BARISTA
+		else if (str == to_string(WiiUGamePad))
+			return WiiUGamePad;
+#endif
 		else if (str == to_string(GameCube))
 			return GameCube;
 		else if (str == to_string(DSUClient))

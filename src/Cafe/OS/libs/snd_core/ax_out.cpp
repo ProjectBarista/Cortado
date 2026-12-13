@@ -3,6 +3,7 @@
 #include "audio/IAudioAPI.h"
 #include "config/CemuConfig.h"
 #include "Common/CafeStaticVar.h"
+#include "Common/Barista.h"
 
 namespace snd_core
 {
@@ -297,30 +298,53 @@ namespace snd_core
 			assert_dbg();
 	}
 
-	void AIInitDRCDMA(sint16* sampleData, sint32 size)
+	void AIInitDRCDMA(const sint16* sampleData, uint32 frames, uint32 dmaChannels)
 	{
-		sint32 sampleCount = size / sizeof(sint16); // sample count in total (summed up for all channels)
-
-		if (sndGeneric.initParam.frameLength != 0)
-		{
-			cemu_assert(false);
-		}
+		cemu_assert(sndGeneric.initParam.frameLength == 0);
+		cemu_assert(frames == AX_SAMPLES_PER_3MS_48KHZ && (dmaChannels == 2 || dmaChannels == 6));
+		// AX supplies 48 kHz DRC audio even when the local pad output is disabled.
+		std::array<sint16, AX_SAMPLES_MAX * 6> nativeSamples;
+		const auto samples = std::span(nativeSamples).first(frames * dmaChannels);
+		std::transform(sampleData, sampleData + samples.size(), samples.begin(), [](sint16 s) { return _swapEndianS16(s); });
+		Barista::SubmitAudio(samples, dmaChannels);
 
 		std::shared_lock lock(g_audioMutex);
-
-		const uint32 channels = g_padAudio ? g_padAudio->GetChannels() : AX_DRC_CHANNEL_COUNT;
-		sint16* outputChannel = tempDRCChannelData + AX_SAMPLES_PER_3MS_48KHZ * tempDRCAudioBlockCounter * channels;
-		for (sint32 i = 0; i < sampleCount; ++i)
+		if (!g_padAudio)
 		{
-			outputChannel[i] = _swapEndianS16(sampleData[i]);
+			tempDRCAudioBlockCounter = 0;
+			return;
 		}
 
+		const uint32 channels = g_padAudio->GetChannels();
+		static uint32 blockChannels = 0;
+		if (channels != blockChannels)
+		{
+			tempDRCAudioBlockCounter = 0;
+			blockChannels = channels;
+		}
+		sint16* output = tempDRCChannelData + frames * tempDRCAudioBlockCounter * channels;
+		if (channels == dmaChannels)
+			std::copy(samples.begin(), samples.end(), output);
+		else
+		{
+			const auto count = std::min(channels, dmaChannels);
+			for (uint32 i = 0; i < frames; ++i)
+			{
+				const auto* input = samples.data() + i * dmaChannels;
+				if (channels == 1)
+					output[0] = static_cast<sint16>((input[0] + input[1]) / 2);
+				else
+				{
+					std::copy_n(input, count, output);
+					std::fill(output + count, output + channels, 0);
+				}
+				output += channels;
+			}
+		}
 		tempDRCAudioBlockCounter++;
 		if (tempDRCAudioBlockCounter == AX_FRAMES_PER_GROUP)
 		{
-			if (g_padAudio)
-				g_padAudio->FeedBlock(tempDRCChannelData);
-
+			g_padAudio->FeedBlock(tempDRCChannelData);
 			tempDRCAudioBlockCounter = 0;
 		}
 	}
@@ -334,7 +358,7 @@ namespace snd_core
 			sint32* inputChannel1 = __AXDRCBuffer48.GetPtr() + numSamples * 1;
 			sint32* inputChannel2 = __AXDRCBuffer48.GetPtr() + numSamples * 2;
 			sint32* inputChannel3 = __AXDRCBuffer48.GetPtr() + numSamples * 3;
-			sint16* dmaOutputBuffer = AIGetCurrentDMABuffer(AX_DEV_DRC);
+			sint16* dmaOutputBuffer = __AXDRCDMABuffers[frameIndex];
 			for (sint32 i = 0; i < numSamples; i++)
 			{
 				dmaOutputBuffer[0] = _swapEndianS16((sint16)std::min(std::max(_swapEndianS32(*inputChannel0), -32768), 32767));
@@ -352,7 +376,7 @@ namespace snd_core
 				inputChannel2++;
 				inputChannel3++;
 			}
-			AIInitDRCDMA(__AXDRCDMABuffers[frameIndex], numSamples * 6 * sizeof(sint16)); // 6ch output
+			AIInitDRCDMA(__AXDRCDMABuffers[frameIndex], numSamples, 6);
 		}
 		else if (__AXMode[AX_DEV_DRC] == AX_MODE_STEREO)
 		{
@@ -369,7 +393,7 @@ namespace snd_core
 				inputChannel1++;
 			}
 
-			AIInitDRCDMA(__AXDRCDMABuffers[frameIndex], numSamples * 2 * sizeof(sint16)); // 2ch output
+			AIInitDRCDMA(__AXDRCDMABuffers[frameIndex], numSamples, 2);
 		}
 		else if (__AXMode[AX_DEV_DRC] == AX_MODE_MONO)
 		{
@@ -383,7 +407,7 @@ namespace snd_core
 				// next sample
 				inputChannel0++;
 			}
-			AIInitDRCDMA(__AXDRCDMABuffers[frameIndex], numSamples * 2 * sizeof(sint16)); // 1ch (output as stereo)
+			AIInitDRCDMA(__AXDRCDMABuffers[frameIndex], numSamples, 2); // mono duplicated into stereo
 		}
 		else
 			assert_dbg();

@@ -16,6 +16,9 @@
 #include "input/api/Keyboard/KeyboardControllerProvider.h"
 #include "input/api/DSU/DSUControllerProvider.h"
 #include "input/api/GameCube/GameCubeControllerProvider.h"
+#ifdef CEMU_HAS_BARISTA
+#include "input/api/WiiUGamePad/WiiUGamePadControllerProvider.h"
+#endif
 
 #include "config/ActiveSettings.h"
 #include "input/ControllerFactory.h"
@@ -62,6 +65,9 @@ InputManager::InputManager()
 #endif
 #if HAS_WIIMOTE
 	create_provider<WiimoteControllerProvider>();
+#endif
+#ifdef CEMU_HAS_BARISTA
+	create_provider<WiiUGamePadControllerProvider>();
 #endif
 
 	m_update_thread_shutdown.store(false);

@@ -11,11 +11,8 @@
 
 #include "GX2_Command.h"
 
-void gx2Export_GX2InitColorBufferRegs(PPCInterpreter_t* hCPU)
+void GX2::InitColorBufferRegs(GX2ColorBuffer* colorBuffer)
 {
-	cemuLog_log(LogType::GX2, "GX2InitColorBufferRegs(0x{:08x})", hCPU->gpr[3]);
-	ppcDefineParamStructPtr(colorBuffer, GX2ColorBuffer, 0);
-
 	LatteAddrLib::AddrSurfaceInfo_OUT surfaceInfo;
 	LatteAddrLib::GX2CalculateSurfaceInfo(colorBuffer->surface.format, colorBuffer->surface.width, colorBuffer->surface.height, colorBuffer->surface.depth, colorBuffer->surface.dim, colorBuffer->surface.tileMode, colorBuffer->surface.aa, colorBuffer->viewMip, &surfaceInfo);
 
@@ -108,7 +105,13 @@ void gx2Export_GX2InitColorBufferRegs(PPCInterpreter_t* hCPU)
 	colorBuffer->reg_mask = 0;
 
 	// todo - aa stuff
+}
 
+void gx2Export_GX2InitColorBufferRegs(PPCInterpreter_t* hCPU)
+{
+	cemuLog_log(LogType::GX2, "GX2InitColorBufferRegs(0x{:08x})", hCPU->gpr[3]);
+	ppcDefineParamStructPtr(colorBuffer, GX2ColorBuffer, 0);
+	GX2::InitColorBufferRegs(colorBuffer);
 	osLib_returnFromFunction(hCPU, 0);
 }
 
@@ -259,17 +262,12 @@ void gx2Export_GX2SetDepthBuffer(PPCInterpreter_t* hCPU)
 	osLib_returnFromFunction(hCPU, 0);
 }
 
-void gx2Export_GX2SetDRCBuffer(PPCInterpreter_t* hCPU)
-{
-	Latte::E_GX2SURFFMT format = (Latte::E_GX2SURFFMT)hCPU->gpr[6];
-	LatteGPUState.drcBufferUsesSRGB = HAS_FLAG(format, Latte::E_GX2SURFFMT::FMT_BIT_SRGB);
-	osLib_returnFromFunction(hCPU, 0);
-}
-
 void gx2Export_GX2MarkScanBufferCopied(PPCInterpreter_t* hCPU)
 {
 	uint32 scanTarget = hCPU->gpr[3];
-	if( scanTarget == GX2_SCAN_TARGET_TV )
+	if (scanTarget == GX2_SCAN_TARGET_DRC_FIRST)
+		GX2::MarkDRCScanBufferCopied();
+	else if (scanTarget == GX2_SCAN_TARGET_TV)
 	{
 		GX2::GX2ReserveCmdSpace(10);
 

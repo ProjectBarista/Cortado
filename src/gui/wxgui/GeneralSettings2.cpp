@@ -1,6 +1,9 @@
 #include "wxCemuConfig.h"
 #include "wxgui/wxgui.h"
 #include "wxgui/GeneralSettings2.h"
+#if defined(CEMU_HAS_BARISTA)
+#include "wxgui/BaristaSettings.h"
+#endif
 #include "wxgui/CemuApp.h"
 #include "wxgui/helpers/wxControlObject.h"
 
@@ -1085,6 +1088,10 @@ GeneralSettings2::GeneralSettings2(wxWindow* parent, bool game_launched)
 	notebook->AddPage(AddOverlayPage(notebook), _("Overlay"));
 	notebook->AddPage(AddAccountPage(notebook), _("Account"));
 	notebook->AddPage(AddDebugPage(notebook), _("Debug"));
+#if defined(CEMU_HAS_BARISTA)
+	m_barista = new BaristaSettings(notebook);
+	notebook->AddPage(m_barista, _("Barista"));
+#endif
 
 	Bind(wxEVT_CLOSE_WINDOW, &GeneralSettings2::OnClose, this);
 
@@ -1299,6 +1306,9 @@ void GeneralSettings2::StoreConfig()
 	config.gpu_capture_dir = m_gpu_capture_dir->GetValue().utf8_string();
 	config.framebuffer_fetch = m_framebuffer_fetch->IsChecked();
 #endif
+#if defined(CEMU_HAS_BARISTA)
+	m_barista->Store();
+#endif
 
 	GetConfigHandle().Save();
 }
@@ -1310,6 +1320,13 @@ GeneralSettings2::~GeneralSettings2()
 
 void GeneralSettings2::OnClose(wxCloseEvent& event)
 {
+#if defined(CEMU_HAS_BARISTA)
+	if (event.CanVeto() && !m_barista->Validate())
+	{
+		event.Veto();
+		return;
+	}
+#endif
 	StoreConfig();
 	if (m_has_account_change)
 	{
@@ -2083,6 +2100,9 @@ void GeneralSettings2::ApplyConfig()
 #ifdef ENABLE_METAL
 	m_gpu_capture_dir->SetValue(wxString::FromUTF8(config.gpu_capture_dir.GetValue()));
 	m_framebuffer_fetch->SetValue(config.framebuffer_fetch);
+#endif
+#if defined(CEMU_HAS_BARISTA)
+	m_barista->Load();
 #endif
 }
 

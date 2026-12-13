@@ -536,6 +536,14 @@ struct CemuConfig
 		ConfigValue<bool> emulate_dimensions_toypad{false};
 	}emulated_usb_devices{};
 
+#if defined(CEMU_HAS_BARISTA)
+	struct
+	{
+		ConfigValue<bool> enabled{ true };
+		ConfigValue<std::string> socket_path{};
+	} barista{};
+#endif
+
 	static int AudioChannelsToNChannels(AudioChannels kStereo)
 	{
 		switch (kStereo)

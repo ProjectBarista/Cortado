@@ -1,4 +1,5 @@
 #include "Cafe/HW/Latte/ISA/RegDefines.h"
+#include "Common/Barista.h"
 
 #include "Cafe/HW/Latte/Core/Latte.h"
 #include "Cafe/HW/Latte/Core/LatteDraw.h"
@@ -1006,6 +1007,14 @@ void LatteRenderTarget_itHLECopyColorBufferToScanBuffer(MPTR colorBufferPtr, uin
 	if (!texView)
 	{
 		return;
+	}
+
+	// A physical GamePad needs DRC scanout even with the pad window closed.
+	if ((renderTarget & RENDER_TARGET_DRC) && Barista::WantsFrame())
+	{
+		LatteTexture_UpdateDataToLatest(texView->baseTexture);
+		LatteTC_MarkTextureStillInUse(texView->baseTexture);
+		g_renderer->CaptureGamePadFrame(texView);
 	}
 
 	auto getVPADScreenActive = [](size_t n) -> std::pair<bool, bool> {

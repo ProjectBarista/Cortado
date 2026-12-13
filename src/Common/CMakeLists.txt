@@ -28,6 +28,11 @@ add_library(CemuCommon
 
 set_property(TARGET CemuCommon PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
+if(ENABLE_BARISTA)
+	target_sources(CemuCommon PRIVATE Barista.cpp Barista.h)
+	target_link_libraries(CemuCommon PUBLIC Barista::barista)
+endif()
+
 if(WIN32)
 	target_sources(CemuCommon PRIVATE
 		windows/platform.cpp

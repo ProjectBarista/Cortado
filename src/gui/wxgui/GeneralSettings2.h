@@ -14,6 +14,9 @@ class wxSlider;
 class wxSpinCtrl;
 class wxSpinCtrlDouble;
 class wxStaticText;
+#if defined(CEMU_HAS_BARISTA)
+class BaristaSettings;
+#endif
 
 wxDECLARE_EVENT(wxEVT_ACCOUNTLIST_REFRESH, wxCommandEvent);
 
@@ -46,6 +49,9 @@ private:
 	wxPanel* AddOverlayPage(wxNotebook* notebook);
 	wxPanel* AddAccountPage(wxNotebook* notebook);
 	wxPanel* AddDebugPage(wxNotebook* notebook);
+#if defined(CEMU_HAS_BARISTA)
+	BaristaSettings* m_barista;
+#endif
 
 	// General
 	wxChoice * m_language;

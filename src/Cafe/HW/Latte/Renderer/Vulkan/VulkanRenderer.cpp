@@ -1,4 +1,5 @@
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
+#include "Common/Barista.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/LatteTextureVk.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/RendererShaderVk.h"
@@ -1045,6 +1046,161 @@ bool VulkanRenderer::IsPadWindowActive()
 	return IsSwapchainInfoValid(false);
 }
 
+void VulkanRenderer::FreeGamePadReadback(GamePadReadback& slot)
+{
+	if (slot.mapped) vkUnmapMemory(m_logicalDevice, slot.memory);
+	if (slot.buffer) vkDestroyBuffer(m_logicalDevice, slot.buffer, nullptr);
+	if (slot.memory) vkFreeMemory(m_logicalDevice, slot.memory, nullptr);
+	if (slot.image) vkDestroyImage(m_logicalDevice, slot.image, nullptr);
+	if (slot.imageMemory) vkFreeMemory(m_logicalDevice, slot.imageMemory, nullptr);
+	slot = {};
+}
+
+bool VulkanRenderer::AllocateGamePadReadback(GamePadReadback& slot, VkFormat source)
+{
+	const VkDeviceSize size = slot.width * slot.height * slot.channels;
+	constexpr auto required = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+	VkBuffer buffer{};
+	VkDeviceMemory memory{};
+	if (!memoryManager->CreateBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, required | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, buffer, memory) &&
+		!memoryManager->CreateBuffer(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, required, buffer, memory))
+		return false;
+	slot.buffer = buffer;
+	slot.memory = memory;
+	void* mapped = nullptr;
+	if (vkMapMemory(m_logicalDevice, memory, 0, size, 0, &mapped) != VK_SUCCESS)
+		return false;
+	slot.mapped = mapped;
+	if (slot.format == VK_FORMAT_UNDEFINED)
+		return true; // Native RGB(A) can be copied directly.
+
+	VkFormatProperties props{};
+	vkGetPhysicalDeviceFormatProperties(m_physicalDevice, source, &props);
+	if (!(props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_SRC_BIT)) return false;
+	vkGetPhysicalDeviceFormatProperties(m_physicalDevice, slot.format, &props);
+	if (!(props.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT)) return false;
+	VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+	info.imageType = VK_IMAGE_TYPE_2D;
+	info.format = slot.format;
+	info.extent = {slot.width, slot.height, 1};
+	info.mipLevels = info.arrayLayers = 1;
+	info.samples = VK_SAMPLE_COUNT_1_BIT;
+	info.tiling = VK_IMAGE_TILING_OPTIMAL;
+	info.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	VkImage image{};
+	if (vkCreateImage(m_logicalDevice, &info, nullptr, &image) != VK_SUCCESS)
+		return false;
+	slot.image = image;
+	VkMemoryRequirements requirements{};
+	vkGetImageMemoryRequirements(m_logicalDevice, image, &requirements);
+	VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+	alloc.allocationSize = requirements.size;
+	VkDeviceMemory imageMemory{};
+	if (!memoryManager->FindMemoryType(requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, alloc.memoryTypeIndex) ||
+		vkAllocateMemory(m_logicalDevice, &alloc, nullptr, &imageMemory) != VK_SUCCESS)
+		return false;
+	slot.imageMemory = imageMemory;
+	return vkBindImageMemory(m_logicalDevice, image, imageMemory, 0) == VK_SUCCESS;
+}
+
+void VulkanRenderer::CaptureGamePadFrame(LatteTextureView* texView)
+{
+	auto slot = std::find_if(m_gamePadReadbacks.begin(), m_gamePadReadbacks.end(), [](const auto& s) { return !s.pending; });
+	if (slot == m_gamePadReadbacks.end() || texView->firstMip != 0)
+		return;
+	auto* view = static_cast<LatteTextureViewVk*>(texView);
+	auto* texture = view->GetBaseImage();
+	int w, h;
+	texture->GetEffectiveSize(w, h, 0);
+	if (w <= 0 || h <= 0)
+		return;
+
+	// Keep native 854-column surfaces intact for libbarista's right-edge
+	// padding. Reduce oversized graphics-pack surfaces before GPU readback.
+	const bool scale = w > 864 || h > 480;
+	const uint32 width = scale ? 864 : w;
+	const uint32 height = scale ? 480 : h;
+	const auto source = texture->GetFormat();
+	const bool rgb8 = source == VK_FORMAT_R8G8B8_UNORM || source == VK_FORMAT_R8G8B8A8_UNORM;
+	const bool srgb8 = source == VK_FORMAT_R8G8B8_SRGB || source == VK_FORMAT_R8G8B8A8_SRGB;
+	const bool convert = scale || !rgb8;
+	const uint32 channels = !convert && source == VK_FORMAT_R8G8B8_UNORM ? 3 : 4;
+	// Blitting sRGB8 to UNORM linearizes the source. Packed 10-bit scan
+	// buffers instead need the configured DRC display encoding on output.
+	const bool encodeSRGB = !rgb8 && !srgb8 && LatteGPUState.drcBufferUsesSRGB;
+	const auto format = !convert ? VK_FORMAT_UNDEFINED : encodeSRGB ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM;
+	if (slot->width != width || slot->height != height || slot->source != source || slot->format != format)
+	{
+		if (std::chrono::steady_clock::now() < m_retryGamePadAllocation)
+			return;
+		FreeGamePadReadback(*slot);
+		slot->width = width;
+		slot->height = height;
+		slot->source = source;
+		slot->format = format;
+		slot->channels = channels;
+		if (!AllocateGamePadReadback(*slot, source))
+		{
+			FreeGamePadReadback(*slot);
+			m_retryGamePadAllocation = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+			return;
+		}
+	}
+
+	// Direct DRC scanout may arrive with a game render pass still open.
+	draw_endRenderPass();
+	texture->GetImageObj()->flagForCurrentCommandBuffer();
+	auto cmd = m_state.currentCommandBuffer;
+	VkImageSubresourceLayers src{VK_IMAGE_ASPECT_COLOR_BIT, 0, static_cast<uint32>(view->firstSlice), 1};
+	barrier_image<IMAGE_READ | IMAGE_WRITE | ANY_TRANSFER, TRANSFER_READ>(texture, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+	auto image = texture->GetImageObj()->m_image;
+	VkBufferImageCopy region{};
+	region.imageSubresource = src;
+	region.imageExtent = {width, height, 1};
+	if (convert)
+	{
+		VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+		barrier_image<TRANSFER_READ, TRANSFER_WRITE>(slot->image, range, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+		VkImageBlit blit{};
+		blit.srcSubresource = src;
+		blit.srcOffsets[1] = {w, h, 1};
+		blit.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+		blit.dstOffsets[1] = {static_cast<sint32>(width), static_cast<sint32>(height), 1};
+		vkCmdBlitImage(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, slot->image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &blit, VK_FILTER_NEAREST);
+		barrier_image<TRANSFER_WRITE, TRANSFER_READ>(slot->image, range, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
+		region.imageSubresource = blit.dstSubresource;
+		image = slot->image;
+	}
+	vkCmdCopyImageToBuffer(cmd, image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, slot->buffer, 1, &region);
+	barrier_image<TRANSFER_READ, IMAGE_READ | IMAGE_WRITE | ANY_TRANSFER>(texture, src, texture->GetDefaultLayout());
+	barrier_bufferRange<TRANSFER_WRITE, HOST_READ>(slot->buffer, 0, width * height * channels);
+	slot->commandId = GetCurrentCommandBufferId();
+	slot->session = Barista::CaptureSession();
+	slot->queuedAt = std::chrono::steady_clock::now();
+	slot->pending = true;
+	++m_pendingGamePadReadbacks;
+	RequestSubmitSoon();
+	RequestSubmitOnIdle();
+}
+
+void VulkanRenderer::PublishGamePadReadback()
+{
+	GamePadReadback* newest = nullptr;
+	for (auto& slot : m_gamePadReadbacks)
+	{
+		if (!slot.pending || !HasCommandBufferFinished(slot.commandId))
+			continue;
+		slot.pending = false;
+		--m_pendingGamePadReadbacks;
+		if (!newest || slot.queuedAt > newest->queuedAt)
+			newest = &slot;
+	}
+	if (!newest || !newest->session.first || newest->session != Barista::CaptureSession())
+		return;
+	const auto size = newest->width * newest->height * newest->channels;
+	Barista::SubmitFrame({static_cast<const uint8*>(newest->mapped), size}, newest->width, newest->height, newest->channels);
+}
+
 void VulkanRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool padView)
 {
 	if (!m_screenshot_requested && m_screenshot_state == ScreenshotState::None)
@@ -1908,8 +2064,11 @@ void VulkanRenderer::Initialize()
 
 void VulkanRenderer::Shutdown()
 {
+	m_pendingGamePadReadbacks = 0;
 	SubmitCommandBuffer();
 	WaitDeviceIdle();
+	for (auto& slot : m_gamePadReadbacks)
+		FreeGamePadReadback(slot);
 	// stop compilation threads
 	RendererShaderVk::Shutdown();
 	PipelineCompiler::CompileThreadPool_Stop();
@@ -2220,6 +2379,8 @@ void VulkanRenderer::ProcessFinishedCommandBuffers()
 	if (finishedCmdBuffers)
 	{
 		LatteTextureReadback_UpdateFinishedTransfers(false);
+		if (m_pendingGamePadReadbacks)
+			PublishGamePadReadback();
 	}
 }
 
@@ -3151,6 +3312,11 @@ void VulkanRenderer::NotifyLatteCommandProcessorIdle()
 {
 	if (m_submitOnIdle)
 		SubmitCommandBuffer();
+	if (m_pendingGamePadReadbacks && std::chrono::steady_clock::now() >= m_nextGamePadFenceCheck)
+	{
+		m_nextGamePadFenceCheck = std::chrono::steady_clock::now() + std::chrono::microseconds(250);
+		ProcessFinishedCommandBuffers();
+	}
 }
 
 void VulkanBenchmarkPrintResults();

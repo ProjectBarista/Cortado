@@ -11,7 +11,9 @@
 #include "config/LaunchSettings.h"
 #include "wxgui/GettingStartedDialog.h"
 #include "input/InputManager.h"
+#if BOOST_OS_MACOS
 #include "input/api/SDL/SDLControllerProvider.h"
+#endif
 #include "wxgui/helpers/wxHelpers.h"
 #include "Cemu/ncrypto/ncrypto.h"
 #include "wxgui/input/HotkeySettings.h"
@@ -26,6 +28,14 @@
 #endif
 
 #include <wx/image.h>
+#if defined(CEMU_HAS_BARISTA)
+#include <wx/mstream.h>
+#include "Common/Barista.h"
+#include "BaristaIdleLogo.h"
+#if BOOST_OS_LINUX
+#include "wxgui/BaristaSettings.h"
+#endif
+#endif
 #include <wx/filename.h>
 #include <wx/stdpaths.h>
 #include <wx/clipbrd.h>
@@ -261,6 +271,23 @@ std::string TranslationCallback(std::string_view msgId)
 	return wxGetTranslation(wxString::FromUTF8(msgId)).utf8_string();
 }
 
+#if defined(CEMU_HAS_BARISTA)
+static void InitializeBarista()
+{
+	constexpr int width = 854, height = 480;
+	std::vector<uint8> rgb(width * height * 3, 24);
+	wxImage canvas(width, height, rgb.data(), true);
+	canvas.InitAlpha();
+	wxMemoryInputStream stream(kBaristaIdleLogo, sizeof(kBaristaIdleLogo));
+	const wxImage logo(stream, wxBITMAP_TYPE_PNG);
+	if (logo.IsOk())
+		canvas.Paste(logo, (width - logo.GetWidth()) / 2, (height - logo.GetHeight()) / 2, wxIMAGE_ALPHA_BLEND_COMPOSE);
+
+	const auto& settings = GetConfig().barista;
+	Barista::Initialize(std::move(rgb), width, height, settings.socket_path.GetValue(), settings.enabled.GetValue());
+}
+#endif
+
 bool CemuApp::OnInit()
 {
 #if __WXGTK__
@@ -370,6 +397,9 @@ bool CemuApp::OnInit()
 
 	Bind(wxEVT_ACTIVATE_APP, &CemuApp::ActivateApp, this);
 
+#if defined(CEMU_HAS_BARISTA)
+	InitializeBarista();
+#endif
 	m_mainFrame = new MainWindow();
 
 	std::unique_lock lock(g_mutex);
@@ -390,6 +420,12 @@ bool CemuApp::OnInit()
 
 int CemuApp::OnExit()
 {
+#if defined(CEMU_HAS_BARISTA)
+#if BOOST_OS_LINUX
+	BaristaSettings::StopSession();
+#endif
+	Barista::Shutdown();
+#endif
 #if BOOST_OS_MACOS
 	if (m_sdlEventPumpTimer)
 	{

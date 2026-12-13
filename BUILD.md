@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Barista GamePad support](#barista-gamepad-support)
 - [Windows](#windows)
 - [Linux](#linux)
    - [Dependencies](#dependencies)
@@ -24,6 +25,29 @@
 	- [Installing Dependencies](#installing-dependencies)
 	- [Build Cemu on BSD with CMake](#build-cemu-on-bsd-with-cmake)
 - [Updating Cemu and source code](#updating-cemu-and-source-code)
+
+## Barista GamePad support
+
+On this branch, Windows and Linux builds link the [libbarista SDK](dependencies/libbarista)
+statically by default. Run `git submodule update --init --recursive` from this checkout
+before configuring CMake. To build without the SDK, set `-DENABLE_BARISTA=OFF`.
+The SDK is licensed under [GPL-2.0-only](dependencies/libbarista/LICENSE).
+
+1. Pair your GamePad in [Barista](https://github.com/BetaZay/Barista) with a
+   compatible Wi-Fi adapter and start **Screen + controller** mode.
+2. In Cemu, open **Options → General settings → Barista** to check the connection
+   or reconnect. Windows discovers the installed service automatically. On Linux,
+   leave the socket field blank for the default per-user session. If you have
+   already paired the GamePad and installed `barista-cli`, you can also choose
+   **Start GamePad session** here and select the Wi-Fi adapter. Cemu stops only
+   sessions it started itself.
+3. In **Options → Input settings**, select **Wii U GamePad** as the emulated
+   controller, then add **WiiUGamePad → Wii U GamePad 1** and save the profile.
+
+When a game requests an amiibo, place it on the GamePad reader. Leave it there
+until the game confirms any save. To retry a scan, use **NFC → Retry physical
+amiibo scan with Barista**. Scans and verified writes require a Barista session
+that advertises the corresponding capability.
 
 ## Windows
 

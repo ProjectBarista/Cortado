@@ -955,6 +955,9 @@ void InputSettings2::on_controller_settings(wxCommandEvent& event)
 	case InputAPI::WGIRawController:
 	case InputAPI::SDLController:
 	case InputAPI::DSUClient:
+#if defined(CEMU_HAS_BARISTA)
+	case InputAPI::WiiUGamePad:
+#endif
 	{
 		DefaultControllerSettings wnd(this, wxGetMousePosition() + wxSize(5, 5), controller);
 		wnd.ShowModal();

@@ -1,6 +1,9 @@
 #include "Cafe/OS/common/OSCommon.h"
 #include "Cafe/HW/Espresso/PPCCallback.h"
 #include "Cafe/OS/libs/vpad/vpad.h"
+#if defined(CEMU_HAS_BARISTA)
+#include "Cafe/OS/libs/swkbd/swkbd.h"
+#endif
 #include "audio/IAudioAPI.h"
 #include "Cafe/OS/libs/coreinit/coreinit_Time.h"
 #include "config/ActiveSettings.h"
@@ -217,6 +220,10 @@ namespace vpad
 
 	sint32 VPADRead(sint32 channel, VPADStatus* status, uint32 length, sint32be* error) 
 	{
+#if defined(CEMU_HAS_BARISTA)
+		if (channel == 0)
+			swkbd_pollGamePadKeyboard();
+#endif
 		//printf("VPADRead(%d,0x%08X,%d,0x%08x)\n", hCPU->gpr[3], hCPU->gpr[4], hCPU->gpr[5], hCPU->gpr[6]);
 		/*ppcDefineParamU32(channel, 0);
 		ppcDefineParamStructPtr(status, VPADStatus_t, 1);

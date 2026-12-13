@@ -290,6 +290,12 @@ XMLConfigParser CemuConfig::Load(XMLConfigParser& parser)
 	emulated_usb_devices.emulate_infinity_base = usbdevices.get("EmulateInfinityBase", emulated_usb_devices.emulate_infinity_base);
 	emulated_usb_devices.emulate_dimensions_toypad = usbdevices.get("EmulateDimensionsToypad", emulated_usb_devices.emulate_dimensions_toypad);
 
+#if defined(CEMU_HAS_BARISTA)
+	auto baristaNode = parser.get("Barista");
+	barista.enabled = baristaNode.get("enabled", barista.enabled);
+	barista.socket_path = baristaNode.get("socket_path", barista.socket_path);
+#endif
+
 	return parser;
 }
 
@@ -454,6 +460,12 @@ XMLConfigParser CemuConfig::Save(XMLConfigParser& parser)
 	usbdevices.set("EmulateSkylanderPortal", emulated_usb_devices.emulate_skylander_portal.GetValue());
 	usbdevices.set("EmulateInfinityBase", emulated_usb_devices.emulate_infinity_base.GetValue());
 	usbdevices.set("EmulateDimensionsToypad", emulated_usb_devices.emulate_dimensions_toypad.GetValue());
+
+#if defined(CEMU_HAS_BARISTA)
+	auto baristaNode = config.set("Barista");
+	baristaNode.set("enabled", barista.enabled.GetValue());
+	baristaNode.set("socket_path", barista.socket_path.GetValue().c_str());
+#endif
 
 	return config;
 }

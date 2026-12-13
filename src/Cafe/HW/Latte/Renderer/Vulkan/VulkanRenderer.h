@@ -205,6 +205,7 @@ public:
 	bool IsPadWindowActive() override;
 
 	void HandleScreenshotRequest(LatteTextureView* texView, bool padView) override;
+	void CaptureGamePadFrame(LatteTextureView* texView) override;
 
 	void QueryMemoryInfo();
 	void QueryAvailableFormats();
@@ -678,6 +679,29 @@ private:
 
 	uint64 m_numSubmittedCmdBuffers{};
 	uint64 m_countCommandBufferFinished{};
+
+	// Two reusable, persistently mapped slots. Never wait for a video capture
+	// when both slots still belong to submitted GPU commands.
+	struct GamePadReadback
+	{
+		VkBuffer buffer{};
+		VkDeviceMemory memory{};
+		void* mapped{};
+		VkImage image{};
+		VkDeviceMemory imageMemory{};
+		VkFormat source{}, format{};
+		uint32 width{}, height{}, channels{};
+		uint64 commandId{};
+		std::pair<uint64, uint64> session{};
+		std::chrono::steady_clock::time_point queuedAt{};
+		bool pending{};
+	};
+	std::array<GamePadReadback, 2> m_gamePadReadbacks{};
+	unsigned m_pendingGamePadReadbacks{};
+	std::chrono::steady_clock::time_point m_nextGamePadFenceCheck{}, m_retryGamePadAllocation{};
+	bool AllocateGamePadReadback(GamePadReadback& slot, VkFormat source);
+	void FreeGamePadReadback(GamePadReadback& slot);
+	void PublishGamePadReadback();
 
 	uint32 m_recordedDrawcalls{}; // number of drawcalls recorded into current command buffer
 	uint32 m_submitThreshold{}; // submit current buffer if recordedDrawcalls exceeds this number

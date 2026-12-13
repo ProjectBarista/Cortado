@@ -1,4 +1,5 @@
 #include "Cafe/HW/Latte/Renderer/OpenGL/OpenGLRenderer.h"
+#include "Common/Barista.h"
 #include "WindowSystem.h"
 
 #include "Cafe/HW/Latte/Core/LatteTextureLoader.h"
@@ -562,7 +563,20 @@ void OpenGLRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool pad
 	else
 		m_screenshot_state = ScreenshotState::None;
 
-	int screenshotWidth, screenshotHeight;
+	int width, height;
+	auto rgb = ReadScanBuffer(texView, padView, width, height);
+	SaveScreenshot(rgb, width, height, !padView);
+}
+
+void OpenGLRenderer::CaptureGamePadFrame(LatteTextureView* texView)
+{
+	int width, height;
+	auto rgb = ReadScanBuffer(texView, true, width, height);
+	Barista::SubmitFrame(rgb, width, height);
+}
+
+std::vector<uint8> OpenGLRenderer::ReadScanBuffer(LatteTextureView* texView, bool padView, int& screenshotWidth, int& screenshotHeight)
+{
 	glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 	texture_bindAndActivate(texView, 0);
 	glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &screenshotWidth);
@@ -603,7 +617,7 @@ void OpenGLRenderer::HandleScreenshotRequest(LatteTextureView* texView, bool pad
 		}
 	}
 
-	SaveScreenshot(rgb_data, screenshotWidth, screenshotHeight, !padView);
+	return rgb_data;
 }
 
 void OpenGLRenderer::DrawBackbufferQuad(LatteTextureView* texView, RendererOutputShader* shader, bool useLinearTexFilter, sint32 imageX, sint32 imageY, sint32 imageWidth, sint32 imageHeight, bool padView, bool clearBackground)

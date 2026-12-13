@@ -2,7 +2,11 @@
 #include "Cafe/OS/libs/coreinit/coreinit_FS.h"
 #include "Cafe/OS/libs/gx2/GX2.h"
 #include "Cafe/HW/Latte/Renderer/Renderer.h"
+#include "BaristaKeyboard.h"
+#include "swkbd.h"
 
+#include <atomic>
+#include <mutex>
 #include <imgui.h>
 #include "imgui/imgui_extension.h"
 #include "util/helpers/helpers.h"
@@ -92,9 +96,110 @@ sint32 isNeedCalcSubThreadPredict = 0;
 
 CafeStaticVar<swkbdInternalState_t> swkbdInternalState{s_swkbdStaticData};
 
+void swkbd_inputStringChanged();
+void swkbd_finishInput();
+
+namespace
+{
+	// The emulated title, host keyboard and renderer share the same form.
+	std::mutex s_keyboardMutex;
+
+	template<typename T>
+	void LoadInitialText(const T* initial)
+	{
+		auto& state = *swkbdInternalState;
+		state.formStringLength = 0;
+		while (initial && state.formStringLength < state.maxTextLength && initial[state.formStringLength] != 0)
+		{
+			const auto i = state.formStringLength++;
+			state.formStringBuffer[i] = static_cast<uint16>(initial[i]);
+		}
+		state.formStringBuffer[state.formStringLength] = 0;
+	}
+
+	void LoadKeyboardReceiver()
+	{
+		const auto& receiver = swkbdInternalState->keyboardArg.receiverArg;
+		swkbdInternalState->maxTextLength = swkbd::ReceiverLimit(receiver.stringBufSize,
+			receiver.fixedCharLimit, SWKBD_FORM_STRING_MAX_LENGTH);
+		LoadInitialText(receiver.stringBuf.GetPtr());
+	}
+
+#if defined(CEMU_HAS_BARISTA)
+	swkbd::BaristaKeyboard s_gamePadKeyboard;
+	std::atomic_bool s_pollGamePad{false};
+
+	void StopGamePadKeyboard()
+	{
+		s_pollGamePad = false;
+		s_gamePadKeyboard.Cancel();
+	}
+
+	void TryOpenGamePadKeyboard()
+	{
+		const auto& state = *swkbdInternalState;
+		if (state.maxTextLength <= 0 || !Barista::CaptureSession().first)
+			return; // A receiver or the GamePad connection can arrive later.
+		const auto* begin = state.formStringBuffer;
+		s_gamePadKeyboard.Open(std::u16string(begin, begin + state.formStringLength), state.maxTextLength);
+		s_pollGamePad = s_gamePadKeyboard.Pending();
+	}
+
+	void StartGamePadKeyboard()
+	{
+		s_gamePadKeyboard.Cancel();
+		s_pollGamePad = true;
+		TryOpenGamePadKeyboard();
+	}
+
+	void PollGamePadKeyboard()
+	{
+		if (!s_pollGamePad || !swkbdInternalState.IsAllocated())
+			return;
+		if (!s_gamePadKeyboard.Pending())
+		{
+			TryOpenGamePadKeyboard();
+			return;
+		}
+		auto submitted = s_gamePadKeyboard.Poll();
+		if (s_gamePadKeyboard.Pending())
+			return;
+		s_pollGamePad = false;
+		if (!submitted)
+			return; // Cancelled or disconnected. Keep the local form open.
+
+		// The guest always stores UTF-16 units, even on 32-bit wchar_t hosts.
+		std::copy(submitted->begin(), submitted->end(), swkbdInternalState->formStringBuffer);
+		swkbdInternalState->formStringLength = static_cast<sint32>(submitted->size());
+		swkbdInternalState->formStringBuffer[submitted->size()] = 0;
+		swkbd_inputStringChanged();
+		swkbd_finishInput();
+	}
+#else
+	void StartGamePadKeyboard() {}
+	void StopGamePadKeyboard() {}
+	void PollGamePadKeyboard() {}
+#endif
+}
+
+#if defined(CEMU_HAS_BARISTA)
+void swkbd_pollGamePadKeyboard()
+{
+	// Some titles rely only on receiver callbacks. Avoid the lock on normal VPAD reads.
+	if (!s_pollGamePad.load(std::memory_order_relaxed))
+		return;
+	std::lock_guard lock(s_keyboardMutex);
+	PollGamePadKeyboard();
+}
+#endif
+
 void SwkbdCreate(uint8* workMemory, uint32 regionType, uint32 unk, coreinit::FSClient_t* fsClient)
 {
-	memset(swkbdInternalState.GetPtr(), 0, sizeof(swkbdInternalState_t));
+	{
+		std::lock_guard lock(s_keyboardMutex);
+		StopGamePadKeyboard();
+		memset(swkbdInternalState.GetPtr(), 0, sizeof(swkbdInternalState_t));
+	}
 	coreinit::OSSleepTicks(ESPRESSO_TIMER_CLOCK); // simulate this function taking a bit of time to run. MH3U/MH3G requires this to not softlock
 	// pretend that there is some work to do
 	isNeedCalcSubThreadFont = 3;
@@ -103,6 +208,8 @@ void SwkbdCreate(uint8* workMemory, uint32 regionType, uint32 unk, coreinit::FSC
 
 uint32 SwkbdGetStateKeyboard()
 {
+	std::lock_guard lock(s_keyboardMutex);
+	PollGamePadKeyboard();
 	uint32 r = SWKBD_STATE_BLANK;
 	if( swkbdInternalState->isActive )
 		r = SWKBD_STATE_DISPLAYED;
@@ -111,6 +218,8 @@ uint32 SwkbdGetStateKeyboard()
 
 uint32 SwkbdGetStateInputForm()
 {
+	std::lock_guard lock(s_keyboardMutex);
+	PollGamePadKeyboard();
 	uint32 r = SWKBD_STATE_BLANK;
 	if( swkbdInternalState->isActive )
 		r = SWKBD_STATE_DISPLAYED;
@@ -153,9 +262,23 @@ struct swkdbIEventReceiverVTable_t
 
 uint32 SwkbdSetReceiver(const swkbdReceiverArg_t* receiverArg)
 {
-	if(swkbdInternalState == nullptr)
+	std::lock_guard lock(s_keyboardMutex);
+	if (!swkbdInternalState.IsAllocated() || !receiverArg)
 		return 0;
-	swkbdInternalState->keyboardArg.receiverArg = *receiverArg;
+	auto& receiver = swkbdInternalState->keyboardArg.receiverArg;
+	const bool changed = receiver.stringBuf.GetMPTR() != receiverArg->stringBuf.GetMPTR() ||
+		receiver.stringBufSize != receiverArg->stringBufSize || receiver.fixedCharLimit != receiverArg->fixedCharLimit;
+	receiver = *receiverArg;
+	// Attaching a new text buffer changes the prompt. Moving the cursor does not.
+	if (changed && swkbdInternalState->isActive && swkbdInternalState->keyboardOnlyMode &&
+		!swkbdInternalState->decideButtonWasPressed)
+	{
+		LoadKeyboardReceiver();
+#if defined(CEMU_HAS_BARISTA)
+		if (s_pollGamePad)
+			StartGamePadKeyboard();
+#endif
+	}
 	return 0;
 }
 
@@ -190,7 +313,7 @@ static_assert(offsetof(swkbdAppearArg_t, cursorIndex) == 0xC4, "appearArg.cursor
 
 uint32 SwkbdAppearInputForm(const swkbdAppearArg_t* appearArg)
 {
-	swkbdInternalState->formStringLength = 0;
+	std::lock_guard lock(s_keyboardMutex);
 	swkbdInternalState->isActive = true;
 	swkbdInternalState->decideButtonWasPressed = false;
 	swkbdInternalState->keyboardOnlyMode = false;
@@ -201,49 +324,27 @@ uint32 SwkbdAppearInputForm(const swkbdAppearArg_t* appearArg)
 		swkbdInternalState->maxTextLength = SWKBD_FORM_STRING_MAX_LENGTH - 1;
 	else
 		swkbdInternalState->maxTextLength = std::min(swkbdInternalState->maxTextLength, SWKBD_FORM_STRING_MAX_LENGTH - 1);
-	// setup initial string
-	uint16be* initialString = appearArg->initialText.GetPtr();
-	if (initialString)
-	{
-		swkbdInternalState->formStringLength = 0;
-		for (sint32 i = 0; i < swkbdInternalState->maxTextLength; i++)
-		{
-			wchar_t c = (uint16)initialString[i];
-			if( c == '\0' )
-				break;
-			swkbdInternalState->formStringBuffer[i] = c;
-			swkbdInternalState->formStringLength++;
-		}
-	}
-	else
-	{
-		swkbdInternalState->formStringBuffer[0] = '\0';
-		swkbdInternalState->formStringLength = 0;
-	}
+	LoadInitialText(appearArg->initialText.GetPtr());
+	StartGamePadKeyboard();
 	return 1;
 }
 
 uint32 SwkbdAppearKeyboard(const SwkbdKeyboardArg_t* keyboardArg)
 {
-	// todo: Figure out what the difference between AppearInputForm and AppearKeyboard is?
-	uint32 argPtr = MEMPTR(keyboardArg).GetMPTR();
-	for(sint32 i=0; i<0x180; i += 4)
-	{
-		debug_printf("+0x%03x: 0x%08x\n", i, memory_readU32(argPtr+i));
-	}
-
-	swkbdInternalState->formStringLength = 0;
+	std::lock_guard lock(s_keyboardMutex);
 	swkbdInternalState->isActive = true;
 	swkbdInternalState->keyboardOnlyMode = true;
 	swkbdInternalState->decideButtonWasPressed = false;
-	swkbdInternalState->formStringBuffer[0] = '\0';
-	swkbdInternalState->formStringLength = 0;
 	swkbdInternalState->keyboardArg = *keyboardArg;
+	LoadKeyboardReceiver();
+	StartGamePadKeyboard();
 	return 1;
 }
 
 uint32 SwkbdDisappearInputForm()
 {
+	std::lock_guard lock(s_keyboardMutex);
+	StopGamePadKeyboard();
 	debug_printf("SwkbdDisappearInputForm__3RplFv\n");
 	swkbdInternalState->isActive = false;
 	return 1;
@@ -251,6 +352,8 @@ uint32 SwkbdDisappearInputForm()
 
 uint32 SwkbdDisappearKeyboard()
 {
+	std::lock_guard lock(s_keyboardMutex);
+	StopGamePadKeyboard();
 	debug_printf("SwkbdDisappearKeyboard__3RplFv\n");
 	swkbdInternalState->isActive = false;
 	return 1;
@@ -258,6 +361,8 @@ uint32 SwkbdDisappearKeyboard()
 
 uint16be* SwkbdGetInputFormString()
 {
+	std::lock_guard lock(s_keyboardMutex);
+	PollGamePadKeyboard();
 	for(sint32 i=0; i<swkbdInternalState->formStringLength; i++)
 		swkbdInternalState->formStringBufferBE[i] = swkbdInternalState->formStringBuffer[i];
 	cemu_assert(swkbdInternalState->formStringLength < SWKBD_FORM_STRING_MAX_LENGTH);
@@ -267,6 +372,8 @@ uint16be* SwkbdGetInputFormString()
 
 uint32 SwkbdIsDecideOkButton(uint8*)
 {
+	std::lock_guard lock(s_keyboardMutex);
+	PollGamePadKeyboard();
 	if (swkbdInternalState->decideButtonWasPressed)
 		return 1;
 	return 0;
@@ -391,15 +498,21 @@ void SwkbdCalcSubThreadPredict()
 
 void SwkbdCalc(void* controllerInfo)
 {
-	// no op for now
+#if defined(CEMU_HAS_BARISTA)
+	swkbd_pollGamePadKeyboard();
+#endif
 }
 
-void swkbd_keyInput(uint32 keyCode);
+static void KeyInputLocked(uint32 keyCode);
 void swkbd_render(bool mainWindow)
 {
-	// only render if active
-	if( swkbdInternalState == NULL || swkbdInternalState->isActive == false)
+	std::lock_guard lock(s_keyboardMutex);
+	if (!swkbdInternalState.IsAllocated() || !swkbdInternalState->isActive || swkbdInternalState->decideButtonWasPressed)
 		return;
+#if defined(CEMU_HAS_BARISTA)
+	if (s_gamePadKeyboard.Pending())
+		return;
+#endif
 	
 	auto& io = ImGui::GetIO();
 	const auto font = ImGui_GetFont(48.0f);
@@ -483,13 +596,13 @@ void swkbd_render(bool mainWindow)
 					if (ImGui::Button(key, { *key == ' ' ? 537 : (button_len + 5), 0}))
 					{
 						if (strcmp(key, _utf8WrapperPtr(ICON_FA_ARROW_CIRCLE_LEFT)) == 0)
-							swkbd_keyInput(8);
+							KeyInputLocked(8);
 						else if (strcmp(key, _utf8WrapperPtr(ICON_FA_ARROW_UP)) == 0)
 							swkbdInternalState->shiftActivated = !swkbdInternalState->shiftActivated;
 						else if (strcmp(key, _utf8WrapperPtr(ICON_FA_CHECK)) == 0)
-							swkbd_keyInput(13);
+							KeyInputLocked(13);
 						else
-							swkbd_keyInput(*key);
+							KeyInputLocked(*key);
 					}
 
 					ImGui::SameLine();
@@ -515,13 +628,13 @@ void swkbd_render(bool mainWindow)
 					if (ImGui::Button(key, { *key == ' ' ? 537 : (button_len + 5), 0 }))
 					{
 						if (strcmp(key, _utf8WrapperPtr(ICON_FA_ARROW_CIRCLE_LEFT)) == 0)
-							swkbd_keyInput(8);
+							KeyInputLocked(8);
 						else if (strcmp(key, _utf8WrapperPtr(ICON_FA_ARROW_UP)) == 0)
 							swkbdInternalState->shiftActivated = !swkbdInternalState->shiftActivated;
 						else if (strcmp(key, _utf8WrapperPtr(ICON_FA_CHECK)) == 0)
-							swkbd_keyInput(13);
+							KeyInputLocked(13);
 						else
-							swkbd_keyInput(*key);
+							KeyInputLocked(*key);
 					}
 
 					ImGui::SameLine();
@@ -537,7 +650,7 @@ void swkbd_render(bool mainWindow)
 	if (io.NavInputs[ImGuiNavInput_Cancel] > 0)
 	{
 		if(!swkbdInternalState->cancelState)
-			swkbd_keyInput(8); // backspace
+			KeyInputLocked(8); // backspace
 		swkbdInternalState->cancelState = true;
 	}
 	else
@@ -546,7 +659,7 @@ void swkbd_render(bool mainWindow)
 	if (io.NavInputs[ImGuiNavInput_Input] > 0)
 	{
 		if (!swkbdInternalState->returnState)
-			swkbd_keyInput(13); // return
+			KeyInputLocked(13); // return
 		swkbdInternalState->returnState = true;
 	}
 	else
@@ -558,7 +671,8 @@ void swkbd_render(bool mainWindow)
 
 bool swkbd_hasKeyboardInputHook()
 {
-	return swkbdInternalState != NULL && swkbdInternalState->isActive;
+	std::lock_guard lock(s_keyboardMutex);
+	return swkbdInternalState.IsAllocated() && swkbdInternalState->isActive;
 }
 
 void swkbd_finishInput()
@@ -579,8 +693,8 @@ void swkbd_inputStringChanged()
 	if( true )//swkbdInternalState->keyboardOnlyMode )
 	{
 		// write changed string to application's string buffer
-		uint32 stringBufferSize = swkbdInternalState->keyboardArg.receiverArg.stringBufSize; // in 2-byte words
-		if( stringBufferSize > 1 )
+		sint32 stringBufferSize = swkbdInternalState->keyboardArg.receiverArg.stringBufSize; // in 2-byte words
+		if (stringBufferSize > 1 && swkbdInternalState->keyboardArg.receiverArg.stringBuf)
 		{
 			stringBufferSize--; // don't count the null-termination character
 			const auto stringBufferBE = swkbdInternalState->keyboardArg.receiverArg.stringBuf.GetPtr();
@@ -611,6 +725,16 @@ void swkbd_inputStringChanged()
 
 void swkbd_keyInput(uint32 keyCode)
 {
+	std::lock_guard lock(s_keyboardMutex);
+	if (swkbdInternalState.IsAllocated() && swkbdInternalState->isActive)
+		KeyInputLocked(keyCode);
+}
+
+static void KeyInputLocked(uint32 keyCode)
+{
+	if (swkbdInternalState->decideButtonWasPressed || (keyCode < 32 && keyCode != 8 && keyCode != 13))
+		return;
+	StopGamePadKeyboard();
 	if (keyCode == 8 || keyCode == 127) // backspace || backwards delete
 	{
 		if (swkbdInternalState->formStringLength > 0)
@@ -624,41 +748,8 @@ void swkbd_keyInput(uint32 keyCode)
 		swkbd_finishInput();
 		return;
 	}
-	// check if allowed character
-	if ((keyCode >= 'a' && keyCode <= 'z') ||
-		(keyCode >= 'A' && keyCode <= 'Z'))
-	{
-		// allowed
-	}
-	else if ((keyCode >= '0' && keyCode <= '9'))
-	{
-		// allowed
-	}
-	else if (keyCode == ' ' || keyCode == '.' || keyCode == '/' || keyCode == '?' || keyCode == '=')
-	{
-		// allowed
-	}
-	else if (keyCode < 32)
-	{
-		// control key
-		return;
-	}
-	else
-		;// return;
-	// get max length
-	sint32 maxLength = swkbdInternalState->maxTextLength;
-	if (swkbdInternalState->keyboardOnlyMode)
-	{
-		uint32 stringBufferSize = swkbdInternalState->keyboardArg.receiverArg.stringBufSize;
-		if (stringBufferSize > 1)
-		{
-			maxLength = stringBufferSize - 1; // don't count the null-termination character
-		}
-		else
-			maxLength = 0;
-	}
 	// append character
-	if (swkbdInternalState->formStringLength < maxLength)
+	if (swkbdInternalState->formStringLength < swkbdInternalState->maxTextLength)
 	{
 		swkbdInternalState->formStringBuffer[swkbdInternalState->formStringLength] = keyCode;
 		swkbdInternalState->formStringLength++;
@@ -679,12 +770,17 @@ namespace swkbd
 
 		void RPLUnmapped() override
 		{
+			std::lock_guard lock(s_keyboardMutex);
+			StopGamePadKeyboard();
 			s_swkbdStaticData.Deallocate();
 		}
 
 		void RPLMapped() override
 		{
-			s_swkbdStaticData.Allocate();
+			{
+				std::lock_guard lock(s_keyboardMutex);
+				s_swkbdStaticData.Allocate();
+			}
 			isNeedCalcSubThreadFont = 0;
 			isNeedCalcSubThreadPredict = 0;
 			cafeExportRegisterFunc(SwkbdCreate, "swkbd", "SwkbdCreate__3RplFPUcQ3_2nn5swkbd10RegionTypeUiP8FSClient", LogType::SWKBD);
@@ -708,13 +804,12 @@ namespace swkbd
 
 		void rpl_entry(uint32 moduleHandle, coreinit::RplEntryReason reason) override
 		{
-			if (reason == coreinit::RplEntryReason::Loaded)
+			if (reason == coreinit::RplEntryReason::Unloaded)
 			{
-
-			}
-			else if (reason == coreinit::RplEntryReason::Unloaded)
-			{
-				// todo
+				std::lock_guard lock(s_keyboardMutex);
+				StopGamePadKeyboard();
+				if (swkbdInternalState.IsAllocated())
+					swkbdInternalState->isActive = false;
 			}
 		}
 	}s_COSswkbdModule;
