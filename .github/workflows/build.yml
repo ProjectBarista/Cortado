@@ -240,7 +240,12 @@ jobs:
     - name: "Install system dependencies"
       run: |
         brew update
-        brew install nasm automake libtool mono
+        brew install nasm automake libtool
+        # The mono formula needs a source build of LLVM on Intel.
+        brew install --cask mono-mdk
+        mono_bin=/Library/Frameworks/Mono.framework/Versions/Current/bin
+        "$mono_bin/mono" --version
+        echo "$mono_bin" >> "$GITHUB_PATH"
 
     - name: "Install molten-vk"
       run: |
