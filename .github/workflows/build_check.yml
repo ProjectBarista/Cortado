@@ -12,7 +12,6 @@ on:
       - "*.md"
     branches:
       - main
-      - barista-connector-prototype
       - 'feature/**'
 
 # A push and its pull request can both schedule the same revision.

@@ -31,26 +31,22 @@ jobs:
           # Include unpublished drafts so a second run cannot reuse their versions.
           latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq '.[].tag_name' | sed -En 's/^(v[0-9]+\.[0-9]+)(-[0-9]+)?$/\1/p' | sort -V | tail -n 1)
-          if [[ -z "$latest" ]]; then
-            echo "No versioned releases found in $GITHUB_REPOSITORY."
-            exit 1
-          fi
           echo "tag=$latest" >> "$GITHUB_OUTPUT"
 
-      - name: Calculate next semver minor
+      - name: Calculate the next Cortado version
         id: calculate_next_version
+        env:
+          LATEST_VERSION: ${{ steps.get_all_releases.outputs.tag }}
+        shell: bash
         run: |
-          LATEST_VERSION=${{ steps.get_all_releases.outputs.tag }}
-
-          # strip 'v' prefix and split into major.minor
-          LATEST_VERSION=${LATEST_VERSION//v/}
-          IFS='.' read -r -a VERSION_PARTS <<< "$LATEST_VERSION"
-
-          MAJOR=${VERSION_PARTS[0]}
-          MINOR=${VERSION_PARTS[1]}
-
-          # increment the minor version
-          MINOR=$((MINOR + 1))
+          # Begin Cortado at 3.0 even if old Cemu releases are still listed.
+          if [[ -z "$LATEST_VERSION" || "$LATEST_VERSION" =~ ^v[0-2]\. ]]; then
+            MAJOR=3
+            MINOR=0
+          else
+            IFS='.' read -r MAJOR MINOR <<< "${LATEST_VERSION#v}"
+            MINOR=$((10#$MINOR + 1))
+          fi
 
           NEXT_VERSION="${MAJOR}.${MINOR}"
 
