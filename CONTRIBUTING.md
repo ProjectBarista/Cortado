@@ -22,14 +22,12 @@ git cherry-pick -x <commit>
 
 Select the commits and their prerequisites, review the diff, and test both platforms. Keep the original author and commit reference. If the mirror cannot fast-forward, inspect the divergence before updating it.
 
-#### AI-generated contributions:
+## AI-assisted contributions
 
-For new contributors we ask that all code submitted is written and understood by a human. You can use AI for planning, designing, reviewing and for asking questions about the codebase, but the code itself needs to be written by you. As a small exception you can use IntelliSense-style AI code autocompletion for pure boilerplate code as long as it's only a small part of your submission. To further clarify, when we ask for "human written" that excludes letting an AI write the code and then paraphrasing it. In other words, we are asking for human effort.
+Cortado accepts AI-written code from new and returning contributors. Review every change you submit, make sure you understand how it works, and take responsibility for its correctness and origin. Be ready to explain implementation choices and address review feedback.
 
-Why this policy exists:
+If AI generated a substantial part of your code, say which parts in the pull request and explain what you tested. Judge this by the role of the code in the change. A short generated fix that implements the main behavior can be substantial. Routine autocomplete, research and wording edits do not need a separate disclosure.
 
-We have relatively low reviewing capacity and requiring human-written code increases the quality and trustworthiness of submitted pull requests. There are also general concerns with AI usage in emulation:
-- LLMs tend to make up solutions that work on the surface but are generally not accurate in the emulation sense
-- There is evidence that LLMs have been trained on leaked proprietary SDKs and we cannot verify the origin of the knowledge. This is especially a problem for core emulation logic
+The same policy applies to the emulator core, including CPU, GPU and system libraries. Include relevant test results for core changes. Describe the workload or test case, the expected behavior and what you observed. For example, a graphics fix could include before-and-after captures of the affected scene, the renderer used and the results of a regression test.
 
-Please keep these points in mind when contributing to Cortado. Contributions that do not follow this policy may be rejected.
+These guidelines apply to Cortado. For changes submitted to [upstream Cemu](https://github.com/cemu-project/Cemu/blob/main/CONTRIBUTING.md), follow that project's contribution policy.
