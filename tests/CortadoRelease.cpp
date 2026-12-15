@@ -23,6 +23,20 @@ int main()
 	constexpr auto appImage = "-x86_64.AppImage";
 	constexpr auto archive = "-ubuntu-22.04-x64.zip";
 	Release release;
+
+	// An older feed or another fork must never supply binaries for ProjectBarista.
+	static_assert(std::string_view(CORTADO_REPO) == "ProjectBarista/Cortado");
+	for (auto suffix : {windows, appImage, archive})
+	{
+		auto migration = "[" + Asset("3.1", suffix) + "]";
+		assert(SelectRelease(migration, {3, 0}, false, suffix, release) == CheckResult::Available);
+		assert(release.downloadUrl == std::string("https://github.com/ProjectBarista/Cortado/releases/download/v3.1/cortado-3.1") + suffix);
+		assert(release.changelogUrl == "https://github.com/ProjectBarista/Cortado/releases/tag/v3.1");
+		assert(SelectRelease(migration, {3, 1}, false, suffix, release) == CheckResult::Current);
+		migration.replace(migration.find(CORTADO_REPO), std::string_view(CORTADO_REPO).size(), "BetaZay/Cortado");
+		assert(SelectRelease(migration, {3, 0}, false, suffix, release) == CheckResult::Invalid);
+	}
+
 	const auto stable = Asset("2.12", windows);
 	const auto feed = "[" + Asset("2.13", windows, true) + "," + Asset("3.0", windows, false, true) +
 	                  "," + stable + "," + Asset("2.9", windows) + "," + Asset("2.14", appImage) +

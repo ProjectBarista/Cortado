@@ -12,7 +12,8 @@ on:
 
 env:
   VCPKG_ROOT: "${{github.workspace}}/dependencies/vcpkg"
-  VCPKG_BINARY_SOURCES: 'clear;nuget,GitHub,readwrite'
+  # Cache packages under the repository owner. Pull requests only consume the cache.
+  VCPKG_BINARY_SOURCES: "clear;nuget,GitHub,${{ github.event_name == 'pull_request' && 'read' || 'readwrite' }}"
   VCPKG_FORCE_DOWNLOADED_BINARIES: true
   CORTADO_DISCORD_APP_ID: ${{ vars.CORTADO_DISCORD_APP_ID }}
   
@@ -67,7 +68,7 @@ jobs:
         -source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
         -storepasswordincleartext \
         -name "GitHub" \
-        -username "${{ github.repository_owner }}" \
+        -username "${{ github.actor }}" \
         -password "${{ secrets.GITHUB_TOKEN }}"
         mono `./dependencies/vcpkg/vcpkg fetch nuget | tail -n 1` \
         setapikey "${{ secrets.GITHUB_TOKEN }}" \
@@ -102,6 +103,8 @@ jobs:
         if-no-files-found: error
 
   build-appimage:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -178,7 +181,7 @@ jobs:
         -source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" \
         -storepasswordincleartext \
         -name "GitHub" \
-        -username "${{ github.repository_owner }}" \
+        -username "${{ github.actor }}" \
         -password "${{ secrets.GITHUB_TOKEN }}"
         `./dependencies/vcpkg/vcpkg.exe fetch nuget | tail -n 1` \
         setapikey "${{ secrets.GITHUB_TOKEN }}" \

@@ -92,7 +92,7 @@ BEGIN
         BEGIN
             VALUE "FileDescription", "Cortado Wii U emulator"
             VALUE "InternalName", "Cortado"
-            VALUE "CompanyName", "BetaZay"
+            VALUE "CompanyName", "ProjectBarista"
             VALUE "LegalCopyright", "Team Cemu and Cortado contributors"
             VALUE "OriginalFilename", "Cortado.exe"
             VALUE "ProductName", "Cortado"

@@ -1,6 +1,6 @@
 # Contributing
 
-Open Cortado pull requests against the main branch of [BetaZay/Cortado](https://github.com/BetaZay/Cortado).
+Open Cortado pull requests against the main branch of [ProjectBarista/Cortado](https://github.com/ProjectBarista/Cortado).
 Before submitting a pull request, please read and follow our code style guidelines listed in [CODING_STYLE.md](/CODING_STYLE.md).
 
 If coding isn't your thing, testing games and making detailed bug reports or updating the (usually outdated) compatibility wiki is also appreciated!
@@ -9,14 +9,14 @@ If coding isn't your thing, testing games and making detailed bug reports or upd
 
 The `upstream` branch holds an unmodified snapshot of [cemu-project/Cemu](https://github.com/cemu-project/Cemu). Cortado development and releases use `main`.
 
-In this example `origin` points to official Cemu and `betazay` points to `https://github.com/BetaZay/Cortado.git`. Check `git remote -v` first. A fresh clone of Cortado usually names the Cortado remote `origin`.
+In this example `origin` points to official Cemu and `projectbarista` points to `https://github.com/ProjectBarista/Cortado.git`. Check `git remote -v` first. A fresh clone of Cortado usually names the Cortado remote `origin`.
 
 ```sh
 git fetch origin main
-git fetch betazay
-git push betazay refs/remotes/origin/main:refs/heads/upstream
-git log --cherry-pick --right-only --no-merges --oneline betazay/main...origin/main
-git switch -c fix/selected-upstream-change betazay/main
+git fetch projectbarista
+git push projectbarista refs/remotes/origin/main:refs/heads/upstream
+git log --cherry-pick --right-only --no-merges --oneline projectbarista/main...origin/main
+git switch -c fix/selected-upstream-change projectbarista/main
 git cherry-pick -x <commit>
 ```
 

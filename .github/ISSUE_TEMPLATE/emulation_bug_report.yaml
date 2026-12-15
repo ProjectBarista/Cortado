@@ -12,9 +12,9 @@ body:
         
         If you discovered a bug you can report it here. Please make sure of the following first:
         - That you are using the latest version of Cortado
-        - Only report something if you are sure it's a bug and not any technical issue on your end. For troubleshooting help see the [setup instructions](https://github.com/BetaZay/Cortado#get-started)
+        - Only report something if you are sure it's a bug and not any technical issue on your end. For troubleshooting help see the [setup instructions](https://github.com/ProjectBarista/Cortado#get-started)
         - Problems specific to a single game should be reported on the [compatibility wiki](https://wiki.cemu.info/wiki/Main_Page) instead
-        - Verify that your problem isn't already mentioned on the [issue tracker](https://github.com/BetaZay/Cortado/issues)
+        - Verify that your problem isn't already mentioned on the [issue tracker](https://github.com/ProjectBarista/Cortado/issues)
         
         Additionally, be aware that graphic packs can also causes issues. There is a separate issue tracker for graphic pack bugs over at the [graphic pack repository](https://github.com/cemu-project/cemu_graphic_packs)
   - type: textarea

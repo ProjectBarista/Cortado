@@ -43,7 +43,7 @@ BaristaSettings::BaristaSettings(wxWindow* parent)
 		  "Keep Barista running while you play.")), 0, wxLEFT | wxRIGHT | wxBOTTOM, 10);
 #endif
 	page->Add(new wxHyperlinkCtrl(this, wxID_ANY, _("Barista setup guide"),
-		"https://github.com/BetaZay/Barista#readme"), 0, wxLEFT | wxRIGHT | wxBOTTOM, 10);
+		"https://github.com/ProjectBarista/Barista#readme"), 0, wxLEFT | wxRIGHT | wxBOTTOM, 10);
 
 #if BOOST_OS_LINUX
 	auto* socket = new wxStaticBoxSizer(wxVERTICAL, this, _("Barista socket"));

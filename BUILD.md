@@ -30,9 +30,9 @@ statically by default. Run `git submodule update --init --recursive` from this c
 before configuring CMake. To build without the SDK, set `-DENABLE_BARISTA=OFF`.
 For local SDK development, pass `-DLIBBARISTA_SOURCE_DIR=/path/to/libbarista`
 to use that checkout instead of the pinned submodule. Cortado needs only the client.
-The SDK is licensed under [GPL-2.0-only](https://github.com/BetaZay/libbarista/blob/4ae3edb/NOTICE.md).
+The SDK is licensed under [GPL-2.0-only](https://github.com/ProjectBarista/libbarista/blob/4ae3edb/NOTICE.md).
 
-1. Pair your GamePad in [Barista](https://github.com/BetaZay/Barista) with a
+1. Pair your GamePad in [Barista](https://github.com/ProjectBarista/Barista) with a
    compatible Wi-Fi adapter and start **Screen + controller** mode.
 2. In Cortado, open **Options → General settings → Barista** to check the connection
    or reconnect. Windows discovers the installed service automatically. On Linux,
@@ -54,6 +54,8 @@ Without a Cortado application ID, the integration stays inactive and the setting
 
 ## Packaging a release
 
+The Windows and Linux CI jobs use the repository owner's GitHub Packages NuGet registry for vcpkg. The first build after a transfer populates a new cache. Allow private package creation for the organization and give the repository Actions access to any existing packages with the same names. Later CMake logs should report restored packages from NuGet. Pull requests use this cache in read-only mode.
+
 Run `cmake -P dist/stage-licenses.cmake` after building with vcpkg. The script stages the dependency notices under `bin/licenses`. The Windows installer and Linux AppImage require these files. The [release workflow](.github/workflows/deploy_release.yml) prepares a draft using this repository's release history. Review the source, notices and distribution permissions before publishing.
 
 ## Windows
@@ -66,7 +68,7 @@ Prerequisites:
 
 Instructions for Visual Studio 2022:
 
-1. Run `git clone --recursive https://github.com/BetaZay/Cortado`
+1. Run `git clone --recursive https://github.com/ProjectBarista/Cortado`
 2. Open the newly created Cortado directory in Visual Studio using the "Open a local folder" option
 3. In the menu select Project -> Configure CMake. Wait until it is done, this may take a long time
 4. You can now build, run and debug Cortado
@@ -98,7 +100,7 @@ At Step 3 in [Build Cortado using CMake and Clang](#cmake-and-clang), use the fo
 #### CMake and Clang
 
 ```
-git clone --recursive https://github.com/BetaZay/Cortado
+git clone --recursive https://github.com/ProjectBarista/Cortado
 cd Cortado
 cmake -S . -B build -DCMAKE_BUILD_TYPE=release -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ -G Ninja
 cmake --build build
@@ -112,7 +114,7 @@ If you are building using GCC, make sure you have g++ installed:
 - Installation for Fedora and derivatives: `sudo dnf install gcc-c++`
 
 ```
-git clone --recursive https://github.com/BetaZay/Cortado
+git clone --recursive https://github.com/ProjectBarista/Cortado
 cd Cortado
 cmake -S . -B build -DCMAKE_BUILD_TYPE=release -DCMAKE_C_COMPILER=/usr/bin/gcc -DCMAKE_CXX_COMPILER=/usr/bin/g++ -G Ninja
 cmake --build build
@@ -121,7 +123,7 @@ cmake --build build
 #### Debug Build
 
 ```
-git clone --recursive https://github.com/BetaZay/Cortado
+git clone --recursive https://github.com/ProjectBarista/Cortado
 cd Cortado
 cmake -S . -B build -DCMAKE_BUILD_TYPE=debug -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ -G Ninja
 cmake --build build
@@ -197,7 +199,7 @@ Or a higher version as desired.
 ### Build Cortado on BSD with CMake
 
 ```
-git clone --recursive https://github.com/BetaZay/Cortado
+git clone --recursive https://github.com/ProjectBarista/Cortado
 cd Cortado
 cmake -B build -DCMAKE_BUILD_TYPE=release -DENABLE_BLUEZ=OFF -DENABLE_DISCORD_RPC=OFF -DENABLE_FERAL_GAMEMODE=OFF -DENABLE_HIDAPI=OFF -DENABLE_VCPKG=OFF -G Ninja
 cmake --build build

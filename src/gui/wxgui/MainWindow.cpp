@@ -1971,7 +1971,7 @@ public:
 		sizer->Add(links, wxSizerFlags().Border(wxTOP | wxBOTTOM, 6));
 
 		auto* description = new wxStaticText(parent, wxID_ANY,
-			_("Cortado is a Wii U emulator maintained by BetaZay. It is an independent fork of Cemu, created by Exzap and Petergov.\n\n"
+			_("Cortado is a Wii U emulator maintained by ProjectBarista. It is an independent fork of Cemu, created by Exzap and Petergov.\n\n"
 			  "Wii and Wii U are trademarks of Nintendo. Cortado is not affiliated with Nintendo."));
 		description->Wrap(FromDIP(440));
 		sizer->Add(description);
@@ -1985,7 +1985,7 @@ public:
 
 		sizer->Add(new wxStaticText(parent, wxID_ANY, _("Used libraries and utilities:")), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 2));
 #if defined(CEMU_HAS_BARISTA)
-		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "libbarista", "https://github.com/BetaZay/libbarista"));
+		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "libbarista", "https://github.com/ProjectBarista/libbarista"));
 #endif
 		// zLib
 		{

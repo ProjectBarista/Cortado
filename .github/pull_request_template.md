@@ -11,4 +11,4 @@ What did you run and what happened? Mention any important gaps. For CPU, GPU or 
 If AI generated a substantial part of the code, identify those parts and describe how you checked them. You can omit this section otherwise.
 
 <!-- Review and understand the full diff. You are responsible for the code you submit. -->
-[Contribution guidelines](https://github.com/BetaZay/Cortado/blob/main/CONTRIBUTING.md#ai-assisted-contributions)
+[Contribution guidelines](https://github.com/ProjectBarista/Cortado/blob/main/CONTRIBUTING.md#ai-assisted-contributions)

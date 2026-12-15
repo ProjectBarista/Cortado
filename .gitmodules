@@ -27,4 +27,4 @@
 	url = https://github.com/fujitsu/xbyak_aarch64
 [submodule "dependencies/libbarista"]
 	path = dependencies/libbarista
-	url = https://github.com/BetaZay/libbarista.git
+	url = https://github.com/ProjectBarista/libbarista.git
