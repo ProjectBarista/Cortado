@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.BetaZay.Cortado</id>
+  <name>Cortado</name>
+  <summary>Wii U emulator with physical GamePad support</summary>
+  <developer id="io.github.betazay">
+    <name>BetaZay</name>
+  </developer>
+  <launchable type="desktop-id">io.github.BetaZay.Cortado.desktop</launchable>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <description>
+    <p>Cortado is an independent fork of Cemu for playing Wii U games and homebrew on a PC.</p>
+    <p>Connect a physical Wii U GamePad through Barista to stream the second screen and use the touchscreen, motion controls and NFC reader.</p>
+  </description>
+  <url type="homepage">https://github.com/BetaZay/Cortado</url>
+  <url type="vcs-browser">https://github.com/BetaZay/Cortado</url>
+  <url type="help">https://github.com/BetaZay/Cortado/blob/main/BUILD.md</url>
+  <categories>
+    <category>Game</category>
+    <category>Emulator</category>
+  </categories>
+  <provides>
+    <binary>Cortado</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+</component>

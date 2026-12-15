@@ -1,4 +1,4 @@
-name: Build check
+name: Cortado build check
 on: 
   pull_request:
     paths-ignore:
@@ -13,6 +13,12 @@ on:
     branches:
       - main
       - barista-connector-prototype
+      - 'feature/**'
+
+# A push and its pull request can both schedule the same revision.
+concurrency:
+  group: build-check-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   build:

@@ -1,5 +1,6 @@
 #include "wxgui/helpers/wxHelpers.h"
 
+#include <wx/translation.h>
 #include <wx/wupdlock.h>
 #include <wx/stattext.h>
 #include <wx/slider.h>
@@ -16,6 +17,24 @@
 #endif
 
 #include "wxgui/helpers/wxControlObject.h"
+
+wxString TranslateAppText(wxString message)
+{
+	// Prefer new translations. The bundled cemu.mo catalogs still use the
+	// upstream name in their message IDs. Only adapt selected UI labels,
+	// leaving author credits, file names and user data unchanged.
+	auto* translations = wxTranslations::Get();
+	if (!translations)
+		return message;
+	if (const auto* translated = translations->GetTranslatedString(message))
+		return *translated;
+	message.Replace("Cortado", "Cemu");
+	wxString text = wxGetTranslation(message);
+	text.Replace("Cemu", "Cortado");
+	text.Replace("cemu", "Cortado");
+	text.Replace("CEMU", "Cortado");
+	return text;
+}
 
 void wxAutosizeColumn(wxListCtrlBase* ctrl, int col)
 {

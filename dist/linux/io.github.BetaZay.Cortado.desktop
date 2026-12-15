@@ -1,9 +1,9 @@
 [Desktop Entry]
-Name=Cemu
+Name=Cortado
 Type=Application
 Terminal=false
-Icon=info.cemu.Cemu
-Exec=Cemu
+Icon=io.github.BetaZay.Cortado
+Exec=Cortado
 GenericName=Wii U Emulator
 GenericName[fi]=Wii U -emulaattori
 GenericName[el]=Πρόγραμμα προσομοίωσης Wii U
@@ -22,6 +22,6 @@ Comment[es]=Software para emular juegos y aplicaciones de Wii U en PC
 Comment[pt_BR]=Software para emular jogos e aplicativos de Wii U no PC
 Comment[it]=Software per emulare giochi e applicazioni per Wii U su PC
 Categories=Game;Emulator;
-Keywords=Nintendo;
+Keywords=Wii U;GamePad;Barista;Cemu;
 MimeType=application/x-wii-u-rom;
-StartupWMClass=Cemu
+StartupWMClass=Cortado

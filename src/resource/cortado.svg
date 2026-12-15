@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 128 128">
+  <title>Cortado</title>
+  <defs>
+    <linearGradient id="espresso" x2=".55" y2="1">
+      <stop stop-color="#432539"/>
+      <stop offset="1" stop-color="#201623"/>
+    </linearGradient>
+    <linearGradient id="crema" x2=".92" y2=".28">
+      <stop stop-color="#ff9740"/>
+      <stop offset="1" stop-color="#ff603d"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="122" height="122" rx="28" fill="url(#espresso)"/>
+  <path fill="#fff1ce" d="M26 61V50q0-24 24-24h51L84 46H53q-7 0-7 7v8z"/>
+  <path fill="url(#crema)" d="M26 67h20v8q0 7 7 7h48l-17 20H50q-24 0-24-24z"/>
+  <path fill="#ffc765" d="M87 53h15L83 75H68z"/>
+</svg>

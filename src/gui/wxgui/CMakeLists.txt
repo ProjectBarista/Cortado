@@ -4,6 +4,7 @@ add_library(CemuWxGui STATIC
   CemuApp.h
   CemuUpdateWindow.cpp
   CemuUpdateWindow.h
+  CortadoRelease.h
   ChecksumTool.cpp
   ChecksumTool.h
   components/TextList.cpp
@@ -146,7 +147,7 @@ set_property(TARGET CemuWxGui PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CO
 
 if(ENABLE_BARISTA)
   target_sources(CemuWxGui PRIVATE BaristaSettings.cpp BaristaSettings.h)
-  # Embed the Cemu idle artwork so it also works in portable builds.
+  # Embed the Cortado idle artwork so it also works in portable builds.
   set(idle_logo "${CMAKE_CURRENT_SOURCE_DIR}/../../resource/embedded/barista-idle-logo.png")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${idle_logo}")
   file(READ "${idle_logo}" idle_logo_hex HEX)

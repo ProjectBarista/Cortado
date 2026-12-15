@@ -13,10 +13,10 @@
 #undef APSTUDIO_READONLY_SYMBOLS
 
 /////////////////////////////////////////////////////////////////////////////
-// Neutral (Default) (unknown sub-lang: 0x8) resources
+// Language-neutral resources
 
 #if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ZZZ)
-LANGUAGE LANG_NEUTRAL, 0x8
+LANGUAGE LANG_NEUTRAL, SUBLANG_NEUTRAL
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -90,12 +90,14 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "Cemu Wii U emulator"
-            VALUE "InternalName", "Cemu"
-            VALUE "LegalCopyright", "Team Cemu"
-            VALUE "OriginalFilename", "Cemu.exe"
-            VALUE "ProductName", "Cemu"
-        	VALUE "ProductVersion", xstr(EMULATOR_VERSION_MAJOR) "." xstr(EMULATOR_VERSION_MINOR) "." xstr(EMULATOR_VERSION_PATCH) EMULATOR_VERSION_SUFFIX "\0"
+            VALUE "FileDescription", "Cortado Wii U emulator"
+            VALUE "InternalName", "Cortado"
+            VALUE "CompanyName", "BetaZay"
+            VALUE "LegalCopyright", "Team Cemu and Cortado contributors"
+            VALUE "OriginalFilename", "Cortado.exe"
+            VALUE "ProductName", "Cortado"
+            VALUE "FileVersion", xstr(EMULATOR_VERSION_MAJOR) "." xstr(EMULATOR_VERSION_MINOR) "." xstr(EMULATOR_VERSION_PATCH) ".0\0"
+            VALUE "ProductVersion", xstr(EMULATOR_VERSION_MAJOR) "." xstr(EMULATOR_VERSION_MINOR) "." xstr(EMULATOR_VERSION_PATCH) EMULATOR_VERSION_SUFFIX "\0"
         END
     END
     BLOCK "VarFileInfo"
@@ -112,7 +114,7 @@ END
 
 IDR_FONTAWESOME         RCDATA                  "resource\\fontawesome-webfont.ttf"
 
-#endif    // Neutral (Default) (unknown sub-lang: 0x8) resources
+#endif    // Language-neutral resources
 /////////////////////////////////////////////////////////////////////////////
 
 

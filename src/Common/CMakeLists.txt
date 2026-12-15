@@ -23,6 +23,7 @@ add_library(CemuCommon
   SysAllocator.cpp
   SysAllocator.h
   CafeString.h
+  Cortado.h
   version.h
 )
 

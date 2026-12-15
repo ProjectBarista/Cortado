@@ -33,11 +33,11 @@ jobs:
           --keyword="_" --keyword="wxTRANSLATE" --keyword="wxPLURAL:1,2"
           --keyword="_tr" --keyword="TR_NOOP"
           --check=space-ellipsis --omit-header
-          -o cemu.pot
+          -o cortado.pot
 
       - name: Upload artifact
         uses: actions/upload-artifact@v6
         with:
           name: POT file
-          path: ./cemu.pot
+          path: ./cortado.pot
           if-no-files-found: error

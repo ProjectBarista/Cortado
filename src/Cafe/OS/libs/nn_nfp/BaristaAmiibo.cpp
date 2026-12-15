@@ -76,7 +76,7 @@ namespace PhysicalAmiibo
 				else if (nnNfp_touchAmiibo(result.pages, detectionId, request.session, result.generation, result.canWrite))
 					return;
 				else
-					cemuLog_log(LogType::Force, "Barista amiibo scan: Cemu could not load the tag.");
+					cemuLog_log(LogType::Force, "Barista amiibo scan: Cortado could not load the tag.");
 			}
 			else
 				lastAttempt = {};

@@ -228,7 +228,7 @@ void createCrashlog(EXCEPTION_POINTERS* e, PCONTEXT context)
 		}
 
 	}
-	sprintf(dumpLine, "cemu.exe at 0x%I64x\n", (uint64)GetModuleHandle(NULL));
+	sprintf(dumpLine, "Cortado.exe at 0x%I64x\n", (uint64)GetModuleHandle(NULL));
 	cemuLog_writePlainToLog(dumpLine);
 	// register info
 	sprintf(dumpLine, "\n");

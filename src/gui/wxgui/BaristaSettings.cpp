@@ -188,7 +188,7 @@ void BaristaSettings::StartSession()
 	const auto status = Barista::GetStatus();
 	if (!DefaultSocket(status.effectiveSocketPath))
 	{
-		wxMessageBox(_("Select the default Barista socket to start a GamePad session from Cemu."), _("Barista"), wxOK | wxICON_INFORMATION, this);
+		wxMessageBox(_("Select the default Barista socket to start a GamePad session from Cortado."), _("Barista"), wxOK | wxICON_INFORMATION, this);
 		return;
 	}
 	if (!status.enabled || status.connected || !status.lockHolder.empty())

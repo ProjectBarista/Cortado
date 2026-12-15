@@ -43,7 +43,7 @@ void _wxLaunch()
 
 void WindowSystem::Create()
 {
-	SetThreadName("cemu");
+	SetThreadName(EMULATOR_NAME);
 #if BOOST_OS_WINDOWS
 	// on Windows wxWidgets there is a bug where wxDirDialog->ShowModal will deadlock in Windows internals somehow
 	// moving the UI thread off the main thread fixes this
@@ -151,7 +151,7 @@ void WindowSystem::UpdateWindowTitles(bool isIdle, bool isLoading, double fps)
 		g_mainFrame->AsyncSetTitle(windowText);
 		auto* pad = g_mainFrame->GetPadView();
 		if (pad)
-			pad->AsyncSetTitle(fmt::format("{} - FPS: {:.02f}", _("GamePad View").utf8_string(), fps));
+			pad->AsyncSetTitle(fmt::format("{} - {} - FPS: {:.02f}", EMULATOR_NAME, _("GamePad View").utf8_string(), fps));
 	}
 }
 

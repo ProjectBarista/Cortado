@@ -1,4 +1,5 @@
 #include "interface/WindowSystem.h"
+#include "Common/version.h"
 #include "wxgui/wxgui.h"
 #include "wxgui/PadViewFrame.h"
 
@@ -31,7 +32,7 @@ extern WindowSystem::WindowInfo g_window_info;
 #define PAD_MIN_HEIGHT 180
 
 PadViewFrame::PadViewFrame(wxFrame* parent)
-	: wxFrame(nullptr, wxID_ANY, _("GamePad View"), wxDefaultPosition, wxDefaultSize, wxMINIMIZE_BOX | wxMAXIMIZE_BOX | wxSYSTEM_MENU | wxCAPTION | wxCLIP_CHILDREN | wxRESIZE_BORDER | wxCLOSE_BOX | wxWANTS_CHARS)
+	: wxFrame(nullptr, wxID_ANY, wxString(EMULATOR_NAME " - ") + _("GamePad View"), wxDefaultPosition, wxDefaultSize, wxMINIMIZE_BOX | wxMAXIMIZE_BOX | wxSYSTEM_MENU | wxCAPTION | wxCLIP_CHILDREN | wxRESIZE_BORDER | wxCLOSE_BOX | wxWANTS_CHARS)
 {
 	g_window_info.window_pad = initHandleContextFromWxWidgetsWindow(this);
 

@@ -1,8 +1,13 @@
 cmake_minimum_required(VERSION 3.21.1)
 
+# Stop before vcpkg installs the macOS dependency tree.
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR (CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME))
+	message(FATAL_ERROR "Cortado builds for macOS are disabled until Barista supports macOS.")
+endif()
+
 option(ENABLE_VCPKG "Enable the vcpkg package manager" ON)
 option(MACOS_BUNDLE "The executable when built on macOS will be created as an application bundle" OFF)
-option(ALLOW_PORTABLE "Allow Cemu to be run in portable mode" ON)
+option(ALLOW_PORTABLE "Allow Cortado to be run in portable mode" ON)
 
 # used by CI script to set version:
 set(EMULATOR_VERSION_MAJOR "0" CACHE STRING "")
@@ -55,7 +60,7 @@ if (ENABLE_VCPKG)
 	endif()
 endif()
 
-project(Cemu VERSION 2.0.0)
+project(Cortado VERSION 2.0.0)
 
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/cmake")
 

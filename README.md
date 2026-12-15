@@ -1,47 +1,32 @@
-# **Cemu - Wii U emulator**
+<img src="src/resource/cortado.svg" width="88" alt="Cortado">
 
-[![Build Process](https://github.com/cemu-project/Cemu/actions/workflows/build.yml/badge.svg)](https://github.com/cemu-project/Cemu/actions/workflows/build.yml)
-[![Discord](https://img.shields.io/discord/286429969104764928?label=Cemu&logo=discord&logoColor=FFFFFF)](https://discord.gg/5psYsup)
+# Cortado
 
-This is the code repository of Cemu, a Wii U emulator that is able to run most Wii U games and homebrew in a playable state.
-It's written in C/C++ and is being actively developed with new features and fixes.
+[![Build check](https://github.com/BetaZay/Cortado/actions/workflows/build_check.yml/badge.svg)](https://github.com/BetaZay/Cortado/actions/workflows/build_check.yml)
+[Releases](https://github.com/BetaZay/Cortado/releases) · [Build instructions](BUILD.md) · [Barista](https://github.com/BetaZay/Barista)
 
-Cemu is currently only available for 64-bit Windows, Linux & macOS devices.
+Cortado is an independent fork of [Cemu](https://github.com/cemu-project/Cemu) for Windows and Linux. It connects a physical Wii U GamePad through [libbarista](https://github.com/BetaZay/libbarista) for second-screen video, audio, controls, touch, motion and NFC. Barista handles the wireless connection using a compatible standard Wi-Fi adapter.
 
-### Links:
- - [Open Source Announcement](https://www.reddit.com/r/cemu/comments/wwa22c/cemu_20_announcement_linux_builds_opensource_and/)
- - [Official Website](https://cemu.info)
- - [Compatibility List/Wiki](https://wiki.cemu.info/wiki/Main_Page)
- - [Official Subreddit](https://reddit.com/r/Cemu)
- - [Official Discord](https://discord.gg/5psYsup)
- - [Setup Guide](https://cemu.cfw.guide)
+## Get started
 
-#### Other relevant repositories:
- - [Cemu-Language](https://github.com/cemu-project/Cemu-Language)
- - [Cemu's Community Graphic Packs](https://github.com/cemu-project/cemu_graphic_packs)
+1. Choose a **Cortado** download from [GitHub Releases](https://github.com/BetaZay/Cortado/releases) or [build from source](BUILD.md). Earlier Cemu-branded downloads use the old update channel. Install the first Cortado build manually.
+2. Pair the GamePad in [Barista](https://github.com/BetaZay/Barista) and start **Screen + controller**.
+3. Open **Options → General settings → Barista** in Cortado. Follow the [controller and NFC setup](BUILD.md#barista-gamepad-support) to finish pairing the controls.
 
-## Download
+The Windows installer uses its own application directory. Portable profiles stay alongside the executable. If there is no Cortado profile, a pre-existing Cemu profile can be used in place, so back up your settings before switching between builds.
 
-You can download the latest Cemu releases for Windows, Linux and Mac from the [GitHub Releases](https://github.com/cemu-project/Cemu/releases/). For Linux you can also find Cemu on [Flathub](https://flathub.org/apps/info.cemu.Cemu).
+## Updates and platforms
 
-On Windows, Cemu is available both as an installer and in a portable format, where no installation is required besides extracting it in a safe place.
+Windows x64 and Linux x86-64 AppImage release builds can install updates from this repository. Cortado checks the version, platform and SHA-256 digest from GitHub before installation. Linux archive builds link to the matching release for manual installation. Development builds link to the release list. macOS builds are paused until Barista supports macOS.
 
-The native macOS build is currently purely experimental and should not be considered stable or ready for issue-free gameplay. There are also known issues with degraded performance due to the use of MoltenVK and Rosetta for ARM Macs. We appreciate your patience while we improve Cemu for macOS.
+## Development
 
-Pre-2.0 releases can be found on Cemu's [changelog page](https://cemu.info/changelog.html).
+`main` is the Cortado release branch. [`upstream`](https://github.com/BetaZay/Cortado/tree/upstream) holds an unmodified snapshot of official Cemu. See the [maintainer notes](CONTRIBUTING.md#bringing-in-cemu-fixes) for how to refresh it and cherry-pick a fix.
 
-## Build Instructions
+Cortado retains compatibility with [Cemu community graphic packs](https://github.com/cemu-project/cemu_graphic_packs) and the [Cemu compatibility wiki](https://wiki.cemu.info/). Please direct Cortado-specific feedback to this project.
 
-To compile Cemu yourself on Windows, Linux or macOS, view [BUILD.md](/BUILD.md).
+## Credits and licenses
 
-## Issues
+Cortado builds on the work of Team Cemu and the [Cemu contributors](https://github.com/cemu-project/Cemu/graphs/contributors). BetaZay maintains this fork independently.
 
-Issues with the emulator should be filed using [GitHub Issues](https://github.com/cemu-project/Cemu/issues).  
-The old bug tracker can be found at [bugs.cemu.info](https://bugs.cemu.info) and still contains relevant issues and feature suggestions.
-
-## Contributing
-
-If you want to contribute you can take a look at our [contribution guidelines](/CONTRIBUTING.md).
-
-## License
-Cemu is licensed under [Mozilla Public License 2.0](/LICENSE.txt). Exempt from this are all files in the dependencies directory for which the licenses of the original code apply as well as some individual files in the src folder, as specified in those file headers respectively.
+The Cemu-derived emulator files remain under the [Mozilla Public License 2.0](LICENSE.txt) except where their headers specify different terms. Dependencies have their own licenses, including [libbarista's GPL-2.0-only terms and notices](https://github.com/BetaZay/libbarista/blob/4ae3edb/NOTICE.md). Consult the corresponding source and notices for your build.

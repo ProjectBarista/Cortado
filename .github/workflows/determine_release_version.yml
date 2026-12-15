@@ -1,4 +1,4 @@
-name: Calculate Next Version from release history
+name: Calculate next Cortado release version
 
 on:
   workflow_dispatch:
@@ -22,30 +22,20 @@ jobs:
       next_version_major: ${{ steps.calculate_next_version.outputs.next_version_major }}
       next_version_minor: ${{ steps.calculate_next_version.outputs.next_version_minor }}      
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Get all releases
+      - name: Find the newest release in this repository
         id: get_all_releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          # Fetch all releases and check for API errors
-          RESPONSE=$(curl -s -o response.json -w "%{http_code}" "https://api.github.com/repos/${{ github.repository }}/releases?per_page=100")
-          if [ "$RESPONSE" -ne 200 ]; then
-            echo "Failed to fetch releases. HTTP status: $RESPONSE"
-            cat response.json
+          # Include unpublished drafts so a second run cannot reuse their versions.
+          latest=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[].tag_name' | sed -En 's/^(v[0-9]+\.[0-9]+)(-[0-9]+)?$/\1/p' | sort -V | tail -n 1)
+          if [[ -z "$latest" ]]; then
+            echo "No versioned releases found in $GITHUB_REPOSITORY."
             exit 1
           fi
-          
-          # Extract and sort tags
-          ALL_TAGS=$(jq -r '.[].tag_name' response.json | grep -E '^v[0-9]+\.[0-9]+(-[0-9]+)?$' | sed 's/-.*//' | sort -V | tail -n 1)
-
-          # Exit if no tags were found
-          if [ -z "$ALL_TAGS" ]; then
-            echo "No valid tags found."
-            exit 1
-          fi
-
-          echo "tag=$ALL_TAGS" >> "$GITHUB_OUTPUT"
+          echo "tag=$latest" >> "$GITHUB_OUTPUT"
 
       - name: Calculate next semver minor
         id: calculate_next_version

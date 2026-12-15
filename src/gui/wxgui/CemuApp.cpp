@@ -1,4 +1,6 @@
 #include "wxgui/CemuApp.h"
+#include "Common/Cortado.h"
+#include "Common/version.h"
 #include "wxCemuConfig.h"
 #include "wxgui/MainWindow.h"
 #include "wxgui/wxgui.h"
@@ -96,6 +98,19 @@ fs::path GetAppDataRoamingPath()
 }
 #endif
 
+#if BOOST_OS_WINDOWS || BOOST_OS_LINUX || BOOST_OS_BSD
+// Keep the settings, saves and controller profiles of an existing installation
+// together. A Cortado profile takes priority, and portable mode bypasses this.
+static const char* ProfileDirectory(const fs::path& configRoot)
+{
+	std::error_code ec;
+	if (!fs::exists(configRoot / EMULATOR_NAME / "settings.xml", ec) && !ec &&
+		fs::is_regular_file(configRoot / "Cemu" / "settings.xml", ec))
+		return "Cemu";
+	return EMULATOR_NAME;
+}
+#endif
+
 #if BOOST_OS_WINDOWS
 void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Windows
 {
@@ -115,8 +130,8 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Windo
 	else
 #endif
 	{
-		fs::path roamingPath = GetAppDataRoamingPath() / "Cemu";
-		user_data_path = config_path = cache_path = roamingPath;
+		const fs::path roamingPath = GetAppDataRoamingPath();
+		user_data_path = config_path = cache_path = roamingPath / ProfileDirectory(roamingPath);
 	}
 	// on Windows Cemu used to be portable by default prior to 2.0-89
 	// to remain backwards compatible with old installations we check for settings.xml in the Cemu directory
@@ -160,8 +175,6 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Linux
 	else
 #endif
 	{
-		SetAppName("Cemu");
-		wxString appName = GetAppName();
 		standardPaths.SetFileLayout(wxStandardPaths::FileLayout::FileLayout_XDG);
 		auto getEnvDir = [&](const wxString& varName, const wxString& defaultValue)
 		{
@@ -171,11 +184,12 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for Linux
 			return dir;
 		};
 		wxString homeDir = wxFileName::GetHomeDir();
-		user_data_path = (getEnvDir(wxS("XDG_DATA_HOME"), homeDir + wxS("/.local/share")) + "/" + appName).ToStdString();
-		config_path = (getEnvDir(wxS("XDG_CONFIG_HOME"), homeDir + wxS("/.config")) + "/" + appName).ToStdString();
+		const fs::path configRoot = getEnvDir(wxS("XDG_CONFIG_HOME"), homeDir + wxS("/.config")).ToStdString();
+		const auto* profile = ProfileDirectory(configRoot);
+		user_data_path = fs::path(getEnvDir(wxS("XDG_DATA_HOME"), homeDir + wxS("/.local/share")).ToStdString()) / profile;
+		config_path = configRoot / profile;
 		data_path = standardPaths.GetDataDir().ToStdString();
-		cache_path = standardPaths.GetUserDir(wxStandardPaths::Dir::Dir_Cache).ToStdString();
-		cache_path /= appName.ToStdString();
+		cache_path = fs::path(standardPaths.GetUserDir(wxStandardPaths::Dir::Dir_Cache).ToStdString()) / profile;
 	}
 	ActiveSettings::SetPaths(isPortable, exePath, user_data_path, config_path, cache_path, data_path, failedWriteAccess);
 }
@@ -202,7 +216,6 @@ void CemuApp::DeterminePaths(std::set<fs::path>& failedWriteAccess) // for MacOS
 	else
 #endif
 	{
-		SetAppName("Cemu");
 		wxString appName = GetAppName();
 		user_data_path = config_path = standardPaths.GetUserDataDir().ToStdString();
 		data_path = standardPaths.GetDataDir().ToStdString();
@@ -223,10 +236,10 @@ void CemuApp::InitializeNewMLCOrFail(fs::path mlc)
 	if(ActiveSettings::IsCommandLineMlcPath() || ActiveSettings::IsCustomMlcPath())
 	{
 		// tell user that the custom path is not writable
-		wxMessageBox(formatWxString(_("Cemu failed to write to the custom mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+		wxMessageBox(formatWxString(TranslateAppText(wxTRANSLATE("Cortado failed to write to the custom mlc directory.\nThe path is:\n{}")), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 		exit(0);
 	}
-	wxMessageBox(formatWxString(_("Cemu failed to write to the mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+	wxMessageBox(formatWxString(TranslateAppText(wxTRANSLATE("Cortado failed to write to the mlc directory.\nThe path is:\n{}")), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 	exit(0);
 }
 
@@ -241,11 +254,11 @@ void CemuApp::InitializeExistingMLCOrFail(fs::path mlc)
 		// if it's a command line path then just quit. Otherwise ask if user wants to reset the path
 		if(ActiveSettings::IsCommandLineMlcPath())
 		{
-			wxMessageBox(formatWxString(_("Cemu failed to write to the custom mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+			wxMessageBox(formatWxString(TranslateAppText(wxTRANSLATE("Cortado failed to write to the custom mlc directory.\nThe path is:\n{}")), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 			exit(0);
 		}
 		// ask user if they want to reset the path
-		const wxString message = formatWxString(_("Cemu failed to write to the custom mlc directory.\n\nThe path is:\n{}\n\nCemu cannot start without a valid mlc path. Do you want to reset the path? You can later change it again in the General Settings."),
+		const wxString message = formatWxString(TranslateAppText(wxTRANSLATE("Cortado failed to write to the custom mlc directory.\n\nThe path is:\n{}\n\nCortado cannot start without a valid mlc path. Do you want to reset the path? You can later change it again in the General Settings.")),
 												_pathToUtf8(mlc));
 		wxMessageDialog dialog(nullptr, message, _("Error"), wxCENTRE | wxYES_NO | wxICON_WARNING);
 		dialog.SetYesNoLabels(_("Reset path"), _("Exit"));
@@ -261,7 +274,7 @@ void CemuApp::InitializeExistingMLCOrFail(fs::path mlc)
 	else
 	{
 		// default path is not writeable. Just let the user know and quit. Unsure if it would be a good idea to ask the user to choose an alternative path instead
-		wxMessageBox(formatWxString(_("Cemu failed to write to the default mlc directory.\nThe path is:\n{}"), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
+		wxMessageBox(formatWxString(TranslateAppText(wxTRANSLATE("Cortado failed to write to the default mlc directory.\nThe path is:\n{}")), wxHelper::FromPath(mlc)), _("Error"), wxOK | wxCENTRE | wxICON_ERROR);
 		exit(0);
 	}
 }
@@ -293,6 +306,8 @@ bool CemuApp::OnInit()
 #if __WXGTK__
 	GTKSuppressDiagnostics(G_LOG_LEVEL_MASK & ~G_LOG_FLAG_FATAL);
 #endif
+	SetAppName(EMULATOR_NAME);
+	SetAppDisplayName(EMULATOR_NAME);
 	wxInitAllImageHandlers();
 
 	std::set<fs::path> failedWriteAccess;
@@ -338,7 +353,7 @@ bool CemuApp::OnInit()
 
 	for (auto&& path : failedWriteAccess)
 	{
-		wxMessageBox(formatWxString(_("Cemu can't write to {}!"), wxHelper::FromPath(path)),
+		wxMessageBox(formatWxString(TranslateAppText(wxTRANSLATE("Cortado can't write to {}!")), wxHelper::FromPath(path)),
 					 _("Warning"), wxOK | wxCENTRE | wxICON_EXCLAMATION, nullptr);
 	}
 
@@ -412,7 +427,7 @@ bool CemuApp::OnInit()
 
 #if ( BOOST_OS_LINUX || BOOST_OS_BSD ) && HAS_WAYLAND
 	if (wxWlIsWaylandWindow(m_mainFrame))
-		wxWlSetAppId(m_mainFrame, "info.cemu.Cemu");
+		wxWlSetAppId(m_mainFrame, CORTADO_APP_ID);
 #endif
 
 	return true;
@@ -684,7 +699,7 @@ void CemuApp::CreateDefaultCemuFiles()
 	}
 	catch (const std::exception& ex)
 	{
-		wxString errorMsg = formatWxString(_("Couldn't create a required cemu directory or file!\n\nError: {0}"), ex.what());
+		wxString errorMsg = formatWxString(_("Couldn't create a required Cortado directory or file!\n\nError: {0}"), ex.what());
 
 #if BOOST_OS_WINDOWS
 		const DWORD lastError = GetLastError();

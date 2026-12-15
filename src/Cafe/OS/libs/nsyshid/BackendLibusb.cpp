@@ -1,11 +1,11 @@
-#include "BackendLibusb.h"
-
-// for timeval
+// Include WinSock2 before older libusb headers that pull in WinSock 1.
 #ifdef _WIN32
 #include <WinSock2.h>
 #else
 #include <sys/time.h>
 #endif
+
+#include "BackendLibusb.h"
 
 namespace nsyshid::backend::libusb
 {

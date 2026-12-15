@@ -23,7 +23,14 @@ out/
 bin/Cemu_*
 bin/Cemu_*.exe
 
-# Cemu bin files
+# Local builds and updater backups
+bin/Cortado
+bin/Cortado_*
+bin/Cortado.pdb
+bin/Cortado.exe.backup
+bin/licenses/
+
+# Emulator data
 bin/otp.bin
 bin/seeprom.bin
 bin/log.txt

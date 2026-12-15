@@ -22,6 +22,7 @@
 #endif
 
 #include "wxHelper.h"
+#include "wxgui/helpers/wxHelpers.h"
 
 wxDEFINE_EVENT(EVT_REFRESH_FIRST_PAGE, wxCommandEvent); // used to refresh the first page after the language change
 
@@ -32,7 +33,7 @@ wxPanel* GettingStartedDialog::CreatePage1()
 	{
 		auto* sizer = new wxBoxSizer(wxHORIZONTAL);
 		sizer->Add(new wxStaticBitmap(mainPanel, wxID_ANY, wxICON(M_WND_ICON128)), 0, wxALIGN_CENTER_VERTICAL | wxALL, 5);
-		m_page1.staticText11 = new wxStaticText(mainPanel, wxID_ANY, _("It looks like you're starting Cemu for the first time.\nThis quick setup assistant will help you get the best experience"));
+		m_page1.staticText11 = new wxStaticText(mainPanel, wxID_ANY, TranslateAppText(wxTRANSLATE("It looks like you're starting Cortado for the first time.\nThis quick setup assistant will help you get the best experience")));
 		m_page1.staticText11->Wrap(-1);
 		sizer->Add(m_page1.staticText11, 0, wxALL, 5);
 		page1_sizer->Add(sizer, 0, wxALL | wxEXPAND, 5);
@@ -40,7 +41,7 @@ wxPanel* GettingStartedDialog::CreatePage1()
 
 	if(ActiveSettings::IsPortableMode())
 	{
-		m_page1.portableModeInfoText = new wxStaticText(mainPanel, wxID_ANY, _("Cemu is running in portable mode"));
+		m_page1.portableModeInfoText = new wxStaticText(mainPanel, wxID_ANY, TranslateAppText(wxTRANSLATE("Cortado is running in portable mode")));
 		m_page1.portableModeInfoText->Show(true);
 		page1_sizer->Add(m_page1.portableModeInfoText, 0, wxALL, 5);
 
@@ -50,7 +51,7 @@ wxPanel* GettingStartedDialog::CreatePage1()
 #if 0
 	{
 		m_page1.languageBoxSizer = new wxStaticBoxSizer(wxVERTICAL, mainPanel, _("Language"));
-		m_page1.languageText = new wxStaticText(m_page1.languageBoxSizer->GetStaticBox(), wxID_ANY, _("Select the language you want to use in Cemu"));
+		m_page1.languageText = new wxStaticText(m_page1.languageBoxSizer->GetStaticBox(), wxID_ANY, TranslateAppText(wxTRANSLATE("Select the language you want to use in Cortado")));
 		m_page1.languageBoxSizer->Add(m_page1.languageText, 0, wxALL, 5);
 
 		wxString language_choices[] = { _("Default") };
@@ -94,7 +95,7 @@ wxPanel* GettingStartedDialog::CreatePage1()
 
 	{
 		m_page1.gamePathBoxSizer = new wxStaticBoxSizer(wxVERTICAL, mainPanel, _("Game paths"));
-		m_page1.gamePathText = new wxStaticText(m_page1.gamePathBoxSizer->GetStaticBox(), wxID_ANY, _("The game path is scanned by Cemu to automatically locate your games, game updates and DLCs. We recommend creating a dedicated directory in which\nyou place all your Wii U game files. Additional paths can be set later in Cemu's general settings. All common Wii U game formats are supported by Cemu."));
+		m_page1.gamePathText = new wxStaticText(m_page1.gamePathBoxSizer->GetStaticBox(), wxID_ANY, TranslateAppText(wxTRANSLATE("The game path is scanned by Cortado to automatically locate your games, game updates and DLCs. We recommend creating a dedicated directory in which\nyou place all your Wii U game files. Additional paths can be set later in Cortado's general settings. All common Wii U game formats are supported by Cortado.")));
 		m_page1.gamePathBoxSizer->Add(m_page1.gamePathText, 0, wxALL, 5);
 
 		auto* game_path_sizer = new wxBoxSizer(wxHORIZONTAL);
@@ -172,10 +173,8 @@ wxPanel* GettingStartedDialog::CreatePage2()
 
 		m_page2.updateCheckbox = new wxCheckBox(sizer->GetStaticBox(), wxID_ANY, _("Automatically check for updates"));
 		option_sizer->Add(m_page2.updateCheckbox, 0, wxALL, 5);
-#if BOOST_OS_LINUX 
-		if (!std::getenv("APPIMAGE")) {
-			m_page2.updateCheckbox->Disable();
-		} 
+#if !BOOST_OS_WINDOWS && !BOOST_OS_LINUX
+		m_page2.updateCheckbox->Disable();
 #endif
 		sizer->Add(option_sizer, 1, wxEXPAND, 5);
 		page2_sizer->Add(sizer, 0, wxALL | wxEXPAND, 5);

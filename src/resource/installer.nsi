@@ -11,19 +11,20 @@
 !endif
 
 ManifestDPIAware true
+RequestExecutionLevel user
 
-!define PRODUCT_NAME "Cemu"
-!define PRODUCT_PUBLISHER "Team Cemu"
-!define PRODUCT_WEB_SITE "https://cemu.info/"
+!define PRODUCT_NAME "Cortado"
+!define PRODUCT_PUBLISHER "BetaZay"
+!define PRODUCT_WEB_SITE "https://github.com/BetaZay/Cortado"
 !define PRODUCT_DIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\App Paths\${PRODUCT_NAME}.exe"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
 
 !define BINARY_SOURCE_DIR "..\..\bin"
 
 Name "${PRODUCT_NAME}"
-OutFile "cemu-${PRODUCT_VERSION}-windows-x64-installer.exe"
+OutFile "cortado-${PRODUCT_VERSION}-windows-x64-installer.exe"
 SetCompressor /SOLID lzma
-InstallDir "$LOCALAPPDATA\Cemu" 
+InstallDir "$LOCALAPPDATA\${PRODUCT_NAME}"
 ShowInstDetails show
 ShowUnInstDetails show
 
@@ -44,7 +45,7 @@ Page custom desktopShortcutPageCreate desktopShortcutPageLeave
 ; Instfiles page
 !insertmacro MUI_PAGE_INSTFILES
 ; Finish page
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Cemu.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_NAME}.exe"
 !insertmacro MUI_PAGE_FINISH
 
 ; Uninstaller pages
@@ -106,19 +107,31 @@ Function desktopShortcutPageLeave
 FunctionEnd
 
 Section "Base"
-  ExecWait '"$INSTDIR\uninst.exe" /S _?=$INSTDIR'
+  ; Only upgrade our own installation, never run an unrelated uninstaller.
+  ReadRegStr $0 HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
+  ${If} $0 == $INSTDIR
+    IfFileExists "$INSTDIR\uninst.exe" 0 +2
+      ExecWait '"$INSTDIR\uninst.exe" /S _?=$INSTDIR'
+  ${EndIf}
 
   SectionIn RO
 
   SetOutPath "$INSTDIR"
 
-  ; The binplaced build output will be included verbatim.
-  File /r "${BINARY_SOURCE_DIR}\*"
+  ; Only ship application files, even from an existing portable build folder.
+  File "${BINARY_SOURCE_DIR}\${PRODUCT_NAME}.exe"
+  File "${BINARY_SOURCE_DIR}\${PRODUCT_NAME}.pdb"
+  File "..\..\LICENSE.txt"
+  File /r "${BINARY_SOURCE_DIR}\resources"
+  SetOutPath "$INSTDIR\gameProfiles\default"
+  File /r "${BINARY_SOURCE_DIR}\gameProfiles\default\*"
+  SetOutPath "$INSTDIR"
+  File /r "${BINARY_SOURCE_DIR}\licenses"
 
   ; Create start menu and desktop shortcuts
-  CreateShortCut "$SMPROGRAMS\$(^Name).lnk" "$INSTDIR\Cemu.exe"
+  CreateShortCut "$SMPROGRAMS\$(^Name).lnk" "$INSTDIR\${PRODUCT_NAME}.exe"
   ${If} $DesktopShortcut == 1
-    CreateShortCut "$DESKTOP\$(^Name).lnk" "$INSTDIR\Cemu.exe"
+    CreateShortCut "$DESKTOP\$(^Name).lnk" "$INSTDIR\${PRODUCT_NAME}.exe"
   ${EndIf}
 SectionEnd
 
@@ -127,12 +140,12 @@ SectionEnd
 Section -Post
   WriteUninstaller "$INSTDIR\uninst.exe"
 
-  WriteRegStr HKCU "${PRODUCT_DIR_REGKEY}" "" "$INSTDIR\Cemu.exe"
+  WriteRegStr HKCU "${PRODUCT_DIR_REGKEY}" "" "$INSTDIR\${PRODUCT_NAME}.exe"
 
   ; Write metadata for add/remove programs applet
   WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayName" "$(^Name)"
   WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "UninstallString" "$INSTDIR\uninst.exe"
-  WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayIcon" "$INSTDIR\Cemu.exe"
+  WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayIcon" "$INSTDIR\${PRODUCT_NAME}.exe"
   WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "URLInfoAbout" "${PRODUCT_WEB_SITE}"
   WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "Publisher" "${PRODUCT_PUBLISHER}"
   WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation" "$INSTDIR"
@@ -140,11 +153,11 @@ Section -Post
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD HKCU "${PRODUCT_UNINST_KEY}" "EstimatedSize" "$0"
 
-  WriteRegStr HKCU "Software\Classes\.wud" "" "$(^Name)"
-  WriteRegStr HKCU "Software\Classes\.wux" "" "$(^Name)"
-  WriteRegStr HKCU "Software\Classes\.wua" "" "$(^Name)"
-  WriteRegStr HKCU "Software\Classes\$(^Name)\DefaultIcon" "" "$INSTDIR\Cemu.exe,0"
-  WriteRegStr HKCU "Software\Classes\$(^Name)\Shell\open\command" "" '"$INSTDIR\Cemu.exe" %1'
+  WriteRegStr HKCU "Software\Classes\.wud\OpenWithProgids" "$(^Name)" ""
+  WriteRegStr HKCU "Software\Classes\.wux\OpenWithProgids" "$(^Name)" ""
+  WriteRegStr HKCU "Software\Classes\.wua\OpenWithProgids" "$(^Name)" ""
+  WriteRegStr HKCU "Software\Classes\$(^Name)\DefaultIcon" "" "$INSTDIR\${PRODUCT_NAME}.exe,0"
+  WriteRegStr HKCU "Software\Classes\$(^Name)\Shell\open\command" "" '"$INSTDIR\${PRODUCT_NAME}.exe" "%1"'
 SectionEnd
 
 Section Uninstall
@@ -152,19 +165,20 @@ Section Uninstall
   Delete "$SMPROGRAMS\$(^Name).lnk"
 
 ; Be a bit careful to not delete files a user may have put into the install directory
-  Delete "$INSTDIR\Cemu.exe"
-  Delete "$INSTDIR\Cemu.pdb"
+  Delete "$INSTDIR\${PRODUCT_NAME}.exe"
+  Delete "$INSTDIR\${PRODUCT_NAME}.pdb"
   Delete "$INSTDIR\uninst.exe"
-  RMDir /r "$INSTDIR\gameProfiles"
+  Delete "$INSTDIR\LICENSE.txt"
+  RMDir /r "$INSTDIR\licenses"
+  RMDir /r "$INSTDIR\gameProfiles\default"
+  RMDir "$INSTDIR\gameProfiles"
   RMDir /r "$INSTDIR\resources"
   RMDir "$INSTDIR"
 
-  DeleteRegKey HKCU "Software\Classes\.wud"
-  DeleteRegKey HKCU "Software\Classes\.wux"
-  DeleteRegKey HKCU "Software\Classes\.wua"
+  DeleteRegValue HKCU "Software\Classes\.wud\OpenWithProgids" "$(^Name)"
+  DeleteRegValue HKCU "Software\Classes\.wux\OpenWithProgids" "$(^Name)"
+  DeleteRegValue HKCU "Software\Classes\.wua\OpenWithProgids" "$(^Name)"
   DeleteRegKey HKCU "Software\Classes\$(^Name)"
-
-  DeleteRegKey HKCU "Software\Classes\discord-460807638964371468"
 
   DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
   DeleteRegKey HKCU "${PRODUCT_DIR_REGKEY}"

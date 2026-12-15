@@ -1,4 +1,6 @@
 #include "MainWindow.h"
+#include "Common/Cortado.h"
+#include "Common/version.h"
 
 // subwindows
 #include "TitleManager.h"
@@ -327,8 +329,8 @@ MainWindow::MainWindow()
 #endif
 
 #if BOOST_OS_WINDOWS
-	HICON hWindowIcon = (HICON)LoadImageA(NULL, "M_WND_ICON16", IMAGE_ICON, 16, 16, LR_LOADFROMFILE);
-	SendMessage(this->GetHWND(), WM_SETICON, ICON_SMALL, (LPARAM)hWindowIcon);
+	if (auto hWindowIcon = LoadImageW(GetModuleHandleW(nullptr), L"M_WND_ICON16", IMAGE_ICON, 16, 16, LR_SHARED))
+		SendMessage(this->GetHWND(), WM_SETICON, ICON_SMALL, (LPARAM)hWindowIcon);
 #endif
 
 	auto* main_sizer = new wxBoxSizer(wxVERTICAL);
@@ -836,7 +838,7 @@ void MainWindow::TogglePadView()
 
 #if ( BOOST_OS_LINUX || BOOST_OS_BSD ) && HAS_WAYLAND
 		if (wxWlIsWaylandWindow(m_padView))
-			wxWlSetAppId(m_padView, "info.cemu.Cemu");
+			wxWlSetAppId(m_padView, CORTADO_APP_ID);
 #endif
 
 		m_padView->Initialize();
@@ -908,7 +910,7 @@ void MainWindow::OpenSettings()
 		SetMenuVisible(false);
 
 	if (language != config.language)
-		wxMessageBox(_("Cemu must be restarted to apply the selected UI language."), _("Information"), wxOK | wxCENTRE, this); // TODO: change language to newly selected one
+		wxMessageBox(TranslateAppText(wxTRANSLATE("Cortado must be restarted to apply the selected UI language.")), _("Information"), wxOK | wxCENTRE, this); // TODO: change language to newly selected one
 }
 
 void MainWindow::OnOptionsInput(wxCommandEvent& event)
@@ -1884,7 +1886,7 @@ void MainWindow::OnTimer(wxTimerEvent& event)
 	{
 		if(m_update_available.get())
 		{
-			wxMessageDialog dialog(this, _("There's a new update available.\nDo you want to update?"), _("Update notification"), wxCENTRE | wxYES_NO);
+			wxMessageDialog dialog(this, _("A Cortado update is available on GitHub.\nWould you like to update now?"), _("Update notification"), wxCENTRE | wxYES_NO);
 			if(dialog.ShowModal() == wxID_YES)
 			{
 				CemuUpdateWindow update_window(this);
@@ -1917,11 +1919,11 @@ void MainWindow::OnTimer(wxTimerEvent& event)
 
 #define BUILD_DATE __DATE__ " " __TIME__
 
-class CemuAboutDialog : public wxDialog
+class CortadoAboutDialog : public wxDialog
 {
 public:
-	CemuAboutDialog(wxWindow* parent = NULL)
-		: wxDialog(NULL, wxID_ANY, _("About Cemu"), wxDefaultPosition, wxSize(500, 700))
+	CortadoAboutDialog(wxWindow* parent = nullptr)
+		: wxDialog(parent, wxID_ANY, TranslateAppText(wxTRANSLATE("About Cortado")), wxDefaultPosition, wxSize(500, 700))
 	{
 		Create(parent);
 	}
@@ -1951,19 +1953,28 @@ public:
 		CentreOnParent();
 	}
 
+	static wxString SourceUrl()
+	{
+		constexpr auto revision = _XSTRINGFY(EMULATOR_HASH);
+		return wxString(CORTADO_URL "/tree/") + (revision[0] ? revision : "HEAD");
+	}
+
 	void AddHeaderInfo(wxWindow* parent, wxSizer* sizer)
 	{
-		auto versionString = formatWxString(_("Cemu\nVersion {0}\nCompiled on {1}\nOriginal authors: {2}"), BUILD_VERSION_STRING, BUILD_DATE, "Exzap, Petergov");
+		const auto version = formatWxString(_("Cortado {0}\nBuilt on {1}"), BUILD_VERSION_STRING, BUILD_DATE);
+		sizer->Add(new wxStaticText(parent, wxID_ANY, version), wxSizerFlags().Border(wxTOP, 10));
 
-		sizer->Add(new wxStaticText(parent, wxID_ANY, versionString), wxSizerFlags().Border(wxALL, 3).Border(wxTOP, 10));
-		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "https://cemu.info", "https://cemu.info", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 3));
+		auto* links = new wxBoxSizer(wxHORIZONTAL);
+		links->Add(new wxHyperlinkCtrl(parent, wxID_ANY, _("Source code"), SourceUrl()), wxSizerFlags().Border(wxRIGHT, 12));
+		links->Add(new wxHyperlinkCtrl(parent, wxID_ANY, _("Releases"), CORTADO_URL "/releases"), wxSizerFlags().Border(wxRIGHT, 12));
+		links->Add(new wxHyperlinkCtrl(parent, wxID_ANY, _("Upstream Cemu"), "https://github.com/cemu-project/Cemu"));
+		sizer->Add(links, wxSizerFlags().Border(wxTOP | wxBOTTOM, 6));
 
-		sizer->AddSpacer(3);
-		sizer->Add(new wxStaticLine(parent), wxSizerFlags().Expand().Border(wxRIGHT, 4));
-		sizer->AddSpacer(5);
-
-		wxString extraInfo(_("Cemu is a Wii U emulator.\n\nWii and Wii U are trademarks of Nintendo.\nCemu is not affiliated with Nintendo."));
-		sizer->Add(new wxStaticText(parent, wxID_ANY, extraInfo), wxSizerFlags());
+		auto* description = new wxStaticText(parent, wxID_ANY,
+			_("Cortado is a Wii U emulator maintained by BetaZay. It is an independent fork of Cemu, created by Exzap and Petergov.\n\n"
+			  "Wii and Wii U are trademarks of Nintendo. Cortado is not affiliated with Nintendo."));
+		description->Wrap(FromDIP(440));
+		sizer->Add(description);
 	}
 
 	void AddLibInfo(wxWindow* parent, wxSizer* sizer)
@@ -1973,6 +1984,9 @@ public:
 		sizer->AddSpacer(3);
 
 		sizer->Add(new wxStaticText(parent, wxID_ANY, _("Used libraries and utilities:")), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 2));
+#if defined(CEMU_HAS_BARISTA)
+		sizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "libbarista", "https://github.com/BetaZay/libbarista"));
+#endif
 		// zLib
 		{
 			wxSizer* lineSizer = new wxBoxSizer(wxHORIZONTAL);
@@ -2072,7 +2086,7 @@ public:
 		{
 			wxSizer* lineSizer = new wxBoxSizer(wxHORIZONTAL);
 			lineSizer->Add(new wxStaticText(parent, wxID_ANY, "Modified ih264 from Android project ("));
-			lineSizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "Source", "https://cemu.info/oss/ih264d.zip", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)));
+			lineSizer->Add(new wxHyperlinkCtrl(parent, wxID_ANY, "Source", SourceUrl() + "/dependencies/ih264d", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT)));
 			lineSizer->Add(new wxStaticText(parent, wxID_ANY, " "));
 			wxHyperlinkCtrl* noticeLink = new wxHyperlinkCtrl(parent, wxID_ANY, "NOTICE", "", wxDefaultPosition, wxDefaultSize, (wxHL_CONTEXTMENU|wxNO_BORDER|wxHL_ALIGN_LEFT));
 			noticeLink->Bind(wxEVT_LEFT_DOWN, [](wxMouseEvent& event)
@@ -2123,7 +2137,7 @@ public:
 
 		sizer->AddSpacer(2);
 
-		sizer->Add(new wxStaticText(parent, wxID_ANY, _("Thanks to our Patreon supporters:")), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 2));
+		sizer->Add(new wxStaticText(parent, wxID_ANY, _("Thanks to Cemu's Patreon supporters")), wxSizerFlags().Expand().Border(wxTOP | wxBOTTOM, 2));
 
 		std::vector<const char*> patreonSupporterNames{ "Maufeat", "lvlv", "F34R", "John Godgames", "Jameel Lewis", "skooks", "Cheesy", "Barrowsx", "Mored1984", "madmat007"
 			, "Kuhnnl", "Owen M", "lucianobugalu", "KimoMaka", "nick palma aka renaissance18", "TheGiantBros", "SpiGAndromeda"
@@ -2163,14 +2177,14 @@ protected:
 
 void MainWindow::OnHelpAbout(wxCommandEvent& event)
 {
-	CemuAboutDialog dlgAbout(this);
+	CortadoAboutDialog dlgAbout(this);
 	dlgAbout.ShowModal();
 }
 
 void MainWindow::OnHelpUpdate(wxCommandEvent& event)
 {
-	CemuUpdateWindow test(this);
-	test.ShowModal();
+	CemuUpdateWindow updateWindow(this);
+	updateWindow.ShowModal();
 }
 
 void MainWindow::RecreateMenu()
@@ -2226,7 +2240,7 @@ void MainWindow::RecreateMenu()
 #endif
 	}
 
-	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_CEMU_FOLDER, _("Open Cemu folder"));
+	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_CEMU_FOLDER, TranslateAppText(wxTRANSLATE("Open Cortado folder")));
 	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_MLC_FOLDER, _("Open MLC folder"));
 	m_fileMenu->Append(MAINFRAME_MENU_ID_FILE_OPEN_SHADERCACHE_FOLDER, _("Open &shader cache folder"));
 	m_fileMenu->AppendSeparator();
@@ -2421,15 +2435,13 @@ void MainWindow::RecreateMenu()
 	// help menu
 	wxMenu* helpMenu = new wxMenu();
 	m_check_update_menu = helpMenu->Append(MAINFRAME_MENU_ID_HELP_UPDATE, _("&Check for updates"));
-#if BOOST_OS_LINUX
-	if (!std::getenv("APPIMAGE")) {
-		m_check_update_menu->Enable(false);
-	}
-#elif BOOST_OS_BSD // BSD users must update from source so disable update checks
+#if !BOOST_OS_WINDOWS && !BOOST_OS_LINUX
 	m_check_update_menu->Enable(false);
 #endif
+	auto* project = helpMenu->Append(wxID_ANY, _("Cortado on &GitHub"));
+	helpMenu->Bind(wxEVT_MENU, [](wxCommandEvent&) { wxLaunchDefaultBrowser(CORTADO_URL); }, project->GetId());
 	helpMenu->AppendSeparator();
-	helpMenu->Append(MAINFRAME_MENU_ID_HELP_ABOUT, _("&About Cemu"));
+	helpMenu->Append(MAINFRAME_MENU_ID_HELP_ABOUT, TranslateAppText(wxTRANSLATE("&About Cortado")));
 
 	m_menuBar->Append(helpMenu, _("&Help"));
 

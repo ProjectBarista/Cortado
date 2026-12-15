@@ -52,7 +52,7 @@ namespace swkbd
 			if (++m_nextId == 0)
 				++m_nextId;
 			m_limit = limit;
-			if (!Barista::RequestKeyboard(m_nextId, "Cemu", text, std::min(limit, 1024u), false))
+			if (!Barista::RequestKeyboard(m_nextId, "Cortado", text, std::min(limit, 1024u), false))
 				return;
 			if (Barista::CaptureSession() != m_session)
 			{

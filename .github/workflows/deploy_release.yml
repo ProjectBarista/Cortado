@@ -1,4 +1,4 @@
-name: Deploy release
+name: Deploy Cortado release
 on: 
   workflow_dispatch:
     inputs:
@@ -54,110 +54,89 @@ jobs:
       next_version_major: ${{ needs.calculate-version.outputs.next_version_major }}
       next_version_minor: ${{ needs.calculate-version.outputs.next_version_minor }}
   deploy:
-    name: Deploy release
+    name: Deploy Cortado release
     permissions:
       contents: write
     runs-on: ubuntu-22.04
     needs: [call-release-build, calculate-version]
+    env:
+      CORTADO_VERSION: ${{ needs.calculate-version.outputs.next_version }}
+      CORTADO_FOLDER: Cortado_${{ needs.calculate-version.outputs.next_version }}
     steps:
       - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
 
-      - name: Generate changelog
+      - name: Generate changelog and source links
         run: |
-          echo '**Changelog:**' > release-notes.md
+          repo_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          sdk_url=$(git config -f .gitmodules --get submodule.dependencies/libbarista.url)
+          sdk_sha=$(git rev-parse "$GITHUB_SHA:dependencies/libbarista")
+          cat > SOURCE.md <<EOF
+          [Cortado $CORTADO_VERSION source]($repo_url/tree/$GITHUB_SHA) | [MPL 2.0]($repo_url/blob/$GITHUB_SHA/LICENSE.txt)
+          [libbarista source](${sdk_url%.git}/tree/$sdk_sha) | [SDK license and notices](${sdk_url%.git}/blob/$sdk_sha/NOTICE.md)
+
+          To obtain the matching sources including the SDK and other dependencies, clone the Cortado repository, check out commit $GITHUB_SHA and run \`git submodule update --init --recursive\`.
+          EOF
+          echo '## Changelog' > release-notes.md
           jq -r '.inputs as $i | range(0; 10) | $i["changelog" + tostring] | select(. != null and . != "") | "- " + .' \
             "$GITHUB_EVENT_PATH" >> release-notes.md
+          printf '\n## Source and licenses\n\n' >> release-notes.md
+          cat SOURCE.md >> release-notes.md
 
       - uses: actions/download-artifact@v8
         with:
-          name: cemu-bin-linux-x64
-          path: cemu-bin-linux-x64
+          name: cortado-bin-linux-x64
+          path: cortado-bin-linux-x64
 
       - uses: actions/download-artifact@v8
         with:
-          name: cemu-appimage-x64
-          path: cemu-appimage-x64
+          name: cortado-appimage-x64
+          path: cortado-appimage-x64
 
       - uses: actions/download-artifact@v8
         with:
-          name: cemu-bin-windows-x64
-          path: cemu-bin-windows-x64
+          name: cortado-bin-windows-x64
+          path: cortado-bin-windows-x64
 
       - uses: actions/download-artifact@v8
         with:
-          name: cemu-installer-windows-x64
-          path: cemu-installer-windows-x64
+          name: cortado-installer-windows-x64
+          path: cortado-installer-windows-x64
 
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: cemu-bin-macos*
-          path: cemu-macos
-
-      - name: Initialize
+      - name: Package and verify Windows and Linux downloads
+        shell: bash
         run: |
           mkdir upload
-          sudo apt install zip
-
-      - name: Set version dependent vars
-        run: |
-          echo "Version: ${{ needs.calculate-version.outputs.next_version }}"
-          echo "CEMU_FOLDER_NAME=Cemu_${{ needs.calculate-version.outputs.next_version }}"
-          echo "CEMU_VERSION=${{ needs.calculate-version.outputs.next_version }}"
-          echo "CEMU_FOLDER_NAME=Cemu_${{ needs.calculate-version.outputs.next_version }}" >> $GITHUB_ENV
-          echo "CEMU_VERSION=${{ needs.calculate-version.outputs.next_version }}" >> $GITHUB_ENV
-
-      - name: Create release from windows-bin
-        run: |
-          ls ./
-          ls ./bin/
-          cp -R ./bin ./${{ env.CEMU_FOLDER_NAME }}
-          cp cemu-bin-windows-x64/Cemu.exe ./${{ env.CEMU_FOLDER_NAME }}/Cemu.exe
-          cp cemu-bin-windows-x64/Cemu.pdb ./${{ env.CEMU_FOLDER_NAME }}/Cemu.pdb
-          zip -9 -r upload/cemu-${{ env.CEMU_VERSION }}-windows-x64.zip ${{ env.CEMU_FOLDER_NAME }}
-          rm -r ./${{ env.CEMU_FOLDER_NAME }}
-
-      - name: Create release from windows-installer
-        run: cp cemu-installer-windows-x64/cemu-${{ env.CEMU_VERSION }}-windows-x64-installer.exe upload/cemu-${{ env.CEMU_VERSION }}-windows-x64-installer.exe
-
-      - name: Verify Windows release downloads
-        run: |
-          archive="upload/cemu-${CEMU_VERSION}-windows-x64.zip"
-          installer="upload/cemu-${CEMU_VERSION}-windows-x64-installer.exe"
-          unzip -tq "$archive"
-          unzip -p "$archive" "$CEMU_FOLDER_NAME/Cemu.exe" | cmp - cemu-bin-windows-x64/Cemu.exe
-          unzip -p "$archive" "$CEMU_FOLDER_NAME/Cemu.pdb" | cmp - cemu-bin-windows-x64/Cemu.pdb
-          test -s "$installer"
-          cmp "$installer" "cemu-installer-windows-x64/${installer##*/}"
-
-      - name: Create appimage
-        run: |
-          VERSION=${{ env.CEMU_VERSION }}
-          echo "Cemu Version is $VERSION"
-          ls cemu-appimage-x64
-          mv cemu-appimage-x64/Cemu-*-x86_64.AppImage upload/Cemu-$VERSION-x86_64.AppImage
-        
-      - name: Create release from linux-bin
-        run: |
-          ls ./
-          ls ./bin/
-          cp -R ./bin ./${{ env.CEMU_FOLDER_NAME }}
-          mv cemu-bin-linux-x64/Cemu ./${{ env.CEMU_FOLDER_NAME }}/Cemu
-          zip -9 -r upload/cemu-${{ env.CEMU_VERSION }}-ubuntu-22.04-x64.zip ${{ env.CEMU_FOLDER_NAME }}
-          rm -r ./${{ env.CEMU_FOLDER_NAME }}
-          
-      - name: Create release from macos-bin
-        run: |
-          cd cemu-macos
-          for bin_dir in cemu-bin-macos-*; do
-            arch="${bin_dir##cemu-bin-macos-}"
-            cp $bin_dir/Cemu.dmg ../upload/cemu-${{ env.CEMU_VERSION }}-macos-12-$arch.dmg
+          for platform in windows linux; do
+            mkdir "$platform"
+            cp -R bin "$platform/$CORTADO_FOLDER"
+            cp LICENSE.txt SOURCE.md "$platform/$CORTADO_FOLDER/"
+            cp -R "cortado-bin-$platform-x64/licenses" "$platform/$CORTADO_FOLDER/"
           done
 
-      - name: Create draft GitHub release with all platform downloads
+          archive="upload/cortado-$CORTADO_VERSION-windows-x64.zip"
+          installer="cortado-$CORTADO_VERSION-windows-x64-installer.exe"
+          cp cortado-bin-windows-x64/Cortado.{exe,pdb} "windows/$CORTADO_FOLDER/"
+          (cd windows && zip -qr9 "../$archive" "$CORTADO_FOLDER")
+          unzip -tq "$archive"
+          unzip -p "$archive" "$CORTADO_FOLDER/Cortado.exe" | cmp - cortado-bin-windows-x64/Cortado.exe
+          unzip -p "$archive" "$CORTADO_FOLDER/Cortado.pdb" | cmp - cortado-bin-windows-x64/Cortado.pdb
+          cp "cortado-installer-windows-x64/$installer" upload/
+          test -s "upload/$installer"
+          cmp "upload/$installer" "cortado-installer-windows-x64/$installer"
+
+          archive="upload/cortado-$CORTADO_VERSION-ubuntu-22.04-x64.zip"
+          install -m 755 cortado-bin-linux-x64/Cortado "linux/$CORTADO_FOLDER/Cortado"
+          (cd linux && zip -qr9 "../$archive" "$CORTADO_FOLDER")
+          unzip -tq "$archive"
+          unzip -p "$archive" "$CORTADO_FOLDER/Cortado" | cmp - cortado-bin-linux-x64/Cortado
+
+          appimage="upload/cortado-$CORTADO_VERSION-x86_64.AppImage"
+          install -m 755 cortado-appimage-x64/Cortado-*-x86_64.AppImage "$appimage"
+          test -s "$appimage"
+
+      - name: Create draft Cortado release in this repository
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$CEMU_VERSION" --draft --target "$GITHUB_SHA" \
-            --title "Cemu $CEMU_VERSION" --notes-file release-notes.md upload/*
+          gh release create "v$CORTADO_VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "Cortado $CORTADO_VERSION" --notes-file release-notes.md upload/*

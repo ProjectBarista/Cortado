@@ -71,6 +71,9 @@ private:
 	std::function<void()> m_function;
 };
 
+// Use with wxTRANSLATE for messages containing the application name.
+wxString TranslateAppText(wxString message);
+
 void wxAutosizeColumn(wxListCtrlBase* ctrl, int col);
 void wxAutosizeColumns(wxListCtrlBase* ctrl, int col_start, int col_end);
 
