@@ -48,6 +48,10 @@ until the game confirms any save. To retry a scan, use **NFC → Retry physical
 amiibo scan with Barista**. Scans and verified writes require a Barista session
 that advertises the corresponding capability.
 
+## Discord Rich Presence
+
+Without a Cortado application ID, the integration stays inactive and the settings checkbox is disabled. To enable it for GitHub builds, set the Actions repository variable `CORTADO_DISCORD_APP_ID` to the public application ID and rebuild. Use the `cortado` asset key for the large icon. Local builds accept `-DCORTADO_DISCORD_APP_ID=<id>`. Set it to an empty string to clear a cached ID.
+
 ## Packaging a release
 
 Run `cmake -P dist/stage-licenses.cmake` after building with vcpkg. The script stages the dependency notices under `bin/licenses`. The Windows installer and Linux AppImage require these files. The [release workflow](.github/workflows/deploy_release.yml) prepares a draft using this repository's release history. Review the source, notices and distribution permissions before publishing.
@@ -221,7 +225,8 @@ Example usage: `cmake -S . -B build -DCMAKE_BUILD_TYPE=release -DENABLE_SDL=ON -
 | ALLOW_PORTABLE     |   | Allow Cortado to use the `portable` directory to store configs and data        | ON      |                    |
 | CEMU_CXX_FLAGS     |   | Flags passed straight to the compiler, e.g. `-march=native`, `-Wall`, `/W3` | ""      |                    |
 | ENABLE_CUBEB       |   | Enable cubeb audio backend                                                  | ON      |                    |
-| ENABLE_DISCORD_RPC |   | Enable Discord Rich presence support                                        | ON      |                    |
+| ENABLE_DISCORD_RPC |   | Allow Discord Rich Presence when an application ID is set                    | ON      |                    |
+| CORTADO_DISCORD_APP_ID | | Numeric Discord application ID for Cortado | Empty | Required for Discord |
 | ENABLE_OPENGL      |   | Enable OpenGL graphics backend                                              | ON      |                    |
 | ENABLE_HIDAPI      |   | Enable HIDAPI (used for Wiimote controller API)                             | ON      |                    |
 | ENABLE_SDL         |   | Enable SDLController controller API                                         | ON      |                    |

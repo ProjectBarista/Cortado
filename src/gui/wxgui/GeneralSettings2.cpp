@@ -225,6 +225,7 @@ wxPanel* GeneralSettings2::AddGeneralPage(wxNotebook* notebook)
 			CountRowElement();
 #ifndef ENABLE_DISCORD_RPC
 			m_discord_presence->Disable();
+			m_discord_presence->SetToolTip(_("Discord Rich Presence is unavailable in this build of Cortado."));
 #endif
 			// third_row->AddSpacer(10);
 			m_fullscreen_menubar = new wxCheckBox(box, wxID_ANY, _("Fullscreen menu bar"));
@@ -1125,7 +1126,9 @@ void GeneralSettings2::StoreConfig()
 	auto& config = GetConfig();
 	auto& wxGuiConfig = GetWxGUIConfig();
 
+#ifdef ENABLE_DISCORD_RPC
 	wxGuiConfig.use_discord_presence = m_discord_presence->IsChecked();
+#endif
 	wxGuiConfig.fullscreen_menubar = m_fullscreen_menubar->IsChecked();
 	wxGuiConfig.check_update = m_auto_update->IsChecked();
 	wxGuiConfig.save_screenshot = m_save_screenshot->IsChecked();
@@ -1898,7 +1901,9 @@ void GeneralSettings2::ApplyConfig()
 	m_save_window_position_size->SetValue(wxGUIconfig.window_position != Vector2i{-1,-1});
 	m_save_padwindow_position_size->SetValue(wxGUIconfig.pad_position != Vector2i{-1,-1});
 
+#ifdef ENABLE_DISCORD_RPC
 	m_discord_presence->SetValue(wxGUIconfig.use_discord_presence);
+#endif
 	m_fullscreen_menubar->SetValue(wxGUIconfig.fullscreen_menubar);
 
 	m_auto_update->SetValue(wxGUIconfig.check_update);

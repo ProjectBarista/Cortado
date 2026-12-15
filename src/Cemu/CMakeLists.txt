@@ -32,7 +32,8 @@ add_library(CemuComponents
 )
 
 if(ENABLE_DISCORD_RPC)
-target_sources(CemuComponents PRIVATE
+	target_compile_definitions(CemuComponents PRIVATE CORTADO_DISCORD_APP_ID="${CORTADO_DISCORD_APP_ID}")
+	target_sources(CemuComponents PRIVATE
 		DiscordPresence/DiscordPresence.cpp
 		DiscordPresence/DiscordPresence.h
 		DiscordPresence/DiscordRPCLite.cpp

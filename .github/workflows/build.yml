@@ -14,6 +14,7 @@ env:
   VCPKG_ROOT: "${{github.workspace}}/dependencies/vcpkg"
   VCPKG_BINARY_SOURCES: 'clear;nuget,GitHub,readwrite'
   VCPKG_FORCE_DOWNLOADED_BINARIES: true
+  CORTADO_DISCORD_APP_ID: ${{ vars.CORTADO_DISCORD_APP_ID }}
   
 jobs:
   # Keep macOS out of CI and releases until Barista supports it.

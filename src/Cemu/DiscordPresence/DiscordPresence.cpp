@@ -4,7 +4,7 @@
 
 DiscordPresence::DiscordPresence()
 {
-	m_rpcClient = new DiscordRPCLite("460807638964371468");
+	m_rpcClient = new DiscordRPCLite(CORTADO_DISCORD_APP_ID);
 	UpdatePresence(Idling);
 }
 
@@ -41,7 +41,7 @@ void DiscordPresence::UpdatePresence(State state, const std::string& text) const
 		discordPresence.statusDisplayType = DiscordLiteRichPresence::StatusDisplayType_Details;
 	discordPresence.startTimestamp = time(nullptr);
 	discordPresence.largeImageText = BUILD_VERSION_WITH_NAME_STRING;
-	discordPresence.largeImageKey = "logo_icon_big_png";
+	discordPresence.largeImageKey = "cortado";
 	m_rpcClient->UpdateRichPresence(discordPresence);
 }
 
