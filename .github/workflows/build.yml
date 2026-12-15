@@ -213,7 +213,8 @@ jobs:
         if-no-files-found: error
 
   build-macos:
-    runs-on: macos-15
+    # Cross-compile the arm64 slice to avoid the constrained Apple Silicon runner pool.
+    runs-on: macos-15-intel
     strategy:
       fail-fast: false
       matrix:
@@ -287,6 +288,7 @@ jobs:
 
     - name: Prepare artifact
       run: |
+        lipo bin/Cemu_release.app/Contents/MacOS/Cemu_release -verify_arch "${{ matrix.arch }}"
         mkdir bin/Cemu_app
         mv bin/Cemu_release.app bin/Cemu_app/Cemu.app
         mv bin/Cemu_app/Cemu.app/Contents/MacOS/Cemu_release bin/Cemu_app/Cemu.app/Contents/MacOS/Cemu
